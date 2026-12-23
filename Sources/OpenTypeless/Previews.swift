@@ -16,9 +16,11 @@ enum Previews {
 
         var ok = true
         for (i, name) in ["general", "models", "polish", "dictionary", "history"].enumerated() {
-            ok = snapshot(SettingsView(state: state, tab: i), NSSize(width: 640, height: name == "polish" ? 1080 : 560),
+            ok = snapshot(SettingsView(state: state, tab: i), NSSize(width: 640, height: 560),
                           folder.appendingPathComponent("settings-\(name).png")) && ok
         }
+        // The parts below the fold.
+        ok = snapshot(PolishTab(state: state), NSSize(width: 640, height: 1080), folder.appendingPathComponent("polish-full.png")) && ok
         let modes: [(String, HUDModel.Mode)] = [
             ("recording", .recording(since: Date(timeIntervalSinceNow: -7))), ("processing", .processing),
             ("message", .message("未润色，已输入原文：账户余额不足")),
