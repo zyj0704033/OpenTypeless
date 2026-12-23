@@ -21,6 +21,8 @@ for lib in vendor/llama/lib/*.1.dylib; do cp -L "$lib" "$app/Contents/Frameworks
 "$bin" --render-icon dist/AppIcon.iconset
 iconutil -c icns dist/AppIcon.iconset -o "$app/Contents/Resources/AppIcon.icns"
 rm -rf dist/AppIcon.iconset
+cp LICENSE THIRD_PARTY_NOTICES.md "$app/Contents/Resources/"
+cp -R licenses "$app/Contents/Resources/"
 cat > "$app/Contents/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
