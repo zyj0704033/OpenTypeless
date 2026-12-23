@@ -3,7 +3,7 @@
 #   scripts/eval-mixed.sh <qwen-0.6B-dir> <qwen-1.7B-dir> [real.wav...]
 set -euo pipefail
 cd "$(dirname "$0")/.."
-terms='PR,merge,commit,push,pull,branch,review,rebase,deploy,staging,release,bug,debug,API,token,prompt,agent,frontend,backend,server,Docker,Python,GitHub,issue,feature,demo,deadline,DeepSeek,Qwen,千问,ASR,Claude'
+terms='PR,merge,commit,push,pull,branch,review,rebase,deploy,staging,release,bug,debug,API,token,prompt,agent,frontend,backend,server,Docker,Python,GitHub,issue,feature,demo,deadline,DeepSeek,Qwen,千问,ASR,Claude,张小凡'
 small=$1; large=$2; shift 2
 out=eval; rm -rf $out; mkdir -p $out
 i=0
@@ -30,6 +30,7 @@ frontend 和 backend 的 deadline 都是周五
 这个 feature 的 demo 放到 staging 的 server 上
 review 完 frontend 的 issue 之后 merge 到 release branch
 Please merge this pull request before Friday
+这件事你去问一下张小凡
 T
 cli=$(swift build -c release --show-bin-path)/otcli
 cat $out/ref.txt
