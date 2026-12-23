@@ -1,0 +1,31 @@
+#!/bin/bash
+# Measures mixed Chinese/English recognition on synthetic speech, with and without term hints. Mac only.
+#   scripts/eval-mixed.sh <qwen-model-dir> <sensevoice-model-dir>
+set -euo pipefail
+cd "$(dirname "$0")/.."
+terms='PR,merge,commit,push,pull,branch,review,rebase,deploy,staging,release,bug,debug,API,token,prompt,agent,frontend,backend,server,Docker,Kubernetes,Python,GitHub,issue,feature,demo,deadline,meeting,OK'
+out=eval; mkdir -p $out
+i=0
+while IFS= read -r line; do
+  i=$((i + 1)); n=$(printf %02d $i)
+  echo "$n $line" >> $out/ref.txt
+  say -v Tingting -o $out/$n.wav --file-format=WAVE --data-format=LEI16@16000 "$line"
+done <<'T'
+帮我把这个 PR merge 一下
+你先 review 一下这个 PR，没问题就 merge 到 main branch
+这个 bug 我已经修好了，刚刚 push 上去
+我们下午 deploy 到 staging，明天再 release
+你把 commit 拆开，然后 rebase 一下
+后端的 API 返回的 token 好像过期了
+这个 prompt 需要改一下，agent 总是跑偏
+frontend 和 backend 的 deadline 都是周五
+外面太冷了，出门记得戴帽子
+这个皮鞋穿着不舒服，我想换一双
+他不是个好人，你要小心
+明天早上我们去爬山，记得带水
+T
+cli=$(swift build -c release --show-bin-path)/otcli
+cat $out/ref.txt
+echo "== qwen3, no hints";   $cli qwen3 "$1" $out/*.wav | grep -E '^raw|seg,'
+echo "== qwen3, hints";      $cli qwen3 "$1" --terms "$terms" $out/*.wav | grep -E '^raw|seg,'
+echo "== senseVoice";        $cli senseVoice "$2" $out/*.wav | grep -E '^raw'

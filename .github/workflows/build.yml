@@ -44,6 +44,9 @@ jobs:
           for m in "senseVoice models/sense" "qwen3 qwen"; do
             /usr/bin/time -l swift run -c release --skip-build otcli $m mix/*.wav models/sense/test_wavs/zh.wav qwen/test_wavs/{fast1,raokouling,noise2}.wav 2>&1 | grep -vE 'page|swaps|block|messages|signals|switches|instructions|cycles'
           done
+      - name: Mixed-language evaluation
+        if: inputs.bench
+        run: scripts/eval-mixed.sh qwen models/sense | tee eval.txt
       - name: Import signing certificate
         env:
           P12: ${{ secrets.SIGNING_P12 }}
@@ -69,6 +72,7 @@ jobs:
           path: |
             dist/*.zip
             previews
+            eval
           retention-days: 7
       - name: Release
         if: startsWith(github.ref, 'refs/tags/')
