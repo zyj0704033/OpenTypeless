@@ -85,6 +85,7 @@ struct GeneralTab: View {
                     ForEach(AudioRecorder.microphones(), id: \.id) { Text($0.name).tag(String?.some($0.id)) }
                 }
                 Toggle("自动去掉“嗯、呃、um”等语气词", isOn: $state.settings.removeFillers)
+                Toggle("中文统一输出为简体", isOn: $state.settings.simplifiedChinese)
                 Toggle("提示音", isOn: $state.settings.playSounds)
             }
             Section {

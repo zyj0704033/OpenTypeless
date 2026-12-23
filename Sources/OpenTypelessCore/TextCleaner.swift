@@ -19,6 +19,12 @@ public enum TextCleaner {
         return s.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    /// Recognizers sometimes answer in Traditional characters. Japanese is left alone.
+    public static func simplified(_ s: String) -> String {
+        guard s.range(of: #"[\p{Hiragana}\p{Katakana}]"#, options: .regularExpression) == nil else { return s }
+        return s.applyingTransform(StringTransform("Hant-Hans"), reverse: false) ?? s
+    }
+
     /// Joins separately recognized segments, adding a space only between Latin text.
     public static func join(_ parts: [String]) -> String {
         parts.filter { !$0.isEmpty }.reduce("") { acc, next in

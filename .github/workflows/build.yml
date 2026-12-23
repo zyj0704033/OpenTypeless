@@ -2,6 +2,11 @@ name: build
 # Mac minutes are billed at a high rate on private repos, so this only runs on demand or for a version tag.
 on:
   workflow_dispatch:
+    inputs:
+      bench:
+        description: Also run the large Qwen3-ASR model
+        type: boolean
+        default: false
   push:
     tags: ["v*"]
 permissions:
@@ -28,7 +33,17 @@ jobs:
             curl -sSfL --retry 3 https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2 | tar xj -C models/sense --strip-components 1
           fi
           swift run -c release otcli senseVoice models/sense models/sense/test_wavs/zh.wav models/sense/test_wavs/en.wav | tee asr.txt
-          grep -q '开放时间' asr.txt
+          grep -q '开饭时间' asr.txt
+      - name: Compare the large model
+        if: inputs.bench
+        run: |
+          mkdir -p qwen mix
+          curl -sSfL --retry 3 https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25.tar.bz2 | tar xj -C qwen --strip-components 1
+          for i in 0 1 2 3; do curl -sSfL -o mix/$i.wav https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-bilingual-zh-en-2023-02-20/resolve/main/test_wavs/$i.wav; done
+          sysctl -n machdep.cpu.brand_string hw.ncpu
+          for m in "senseVoice models/sense" "qwen3 qwen"; do
+            /usr/bin/time -l swift run -c release --skip-build otcli $m mix/*.wav models/sense/test_wavs/zh.wav qwen/test_wavs/{fast1,raokouling,noise2}.wav 2>&1 | grep -vE 'page|swaps|block|messages|signals|switches|instructions|cycles'
+          done
       - name: Import signing certificate
         env:
           P12: ${{ secrets.SIGNING_P12 }}

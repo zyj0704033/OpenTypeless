@@ -39,7 +39,7 @@ for file in args.dropFirst(2) {
     parts.append(await recognizer.transcribe(segmenter.finish()))
     let took = clock.now - t
     let raw = TextCleaner.join(parts)
-    let cleaned = PersonalDictionary(terms: terms).apply(to: TextCleaner.clean(raw))
+    let cleaned = PersonalDictionary(terms: terms).apply(to: TextCleaner.clean(TextCleaner.simplified(raw)))
     let seconds = Double(samples.count) / Double(AudioSegmenter.sampleRate)
     print("\n\(URL(fileURLWithPath: file).lastPathComponent) \(String(format: "%.1f", seconds))s, \(segments + 1) seg, \(took)")
     print("raw:   \(raw)\nclean: \(cleaned)")

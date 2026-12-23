@@ -126,8 +126,9 @@ final class DictationController {
             let raw = await transcription.value
             guard session == id, !Task.isCancelled else { return }
             let settings = state.settings
+            let script = settings.simplifiedChinese ? TextCleaner.simplified(raw) : raw
             let cleaned = settings.dictionary.apply(
-                to: TextCleaner.clean(raw, removeFillers: settings.removeFillers))
+                to: TextCleaner.clean(script, removeFillers: settings.removeFillers))
             guard !cleaned.isEmpty else {
                 end(message: "没有听到内容")
                 return

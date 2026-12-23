@@ -13,6 +13,7 @@ public struct Settings: Codable, Equatable, Sendable {
     public var model: ModelID = .senseVoice
     public var microphoneUID: String? = nil
     public var removeFillers = true
+    public var simplifiedChinese = true
     public var polishEnabled = true
     public var polishStyle: PolishStyle = .tidy
     public var baseURL = "https://api.deepseek.com"
@@ -36,7 +37,8 @@ public struct Settings: Codable, Equatable, Sendable {
         }
         read(.trigger, &trigger); read(.model, &model)
         microphoneUID = try? c.decodeIfPresent(String.self, forKey: .microphoneUID)
-        read(.removeFillers, &removeFillers); read(.polishEnabled, &polishEnabled)
+        read(.removeFillers, &removeFillers); read(.simplifiedChinese, &simplifiedChinese)
+        read(.polishEnabled, &polishEnabled)
         read(.polishStyle, &polishStyle); read(.baseURL, &baseURL); read(.llmModel, &llmModel)
         read(.sendAppName, &sendAppName); read(.translateTo, &translateTo)
         read(.playSounds, &playSounds); read(.keepHistory, &keepHistory)

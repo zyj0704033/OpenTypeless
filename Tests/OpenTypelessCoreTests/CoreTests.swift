@@ -45,6 +45,10 @@ import Testing
     ]) func clean(input: String, expected: String) { #expect(TextCleaner.clean(input) == expected) }
 
     @Test func keepsFillersWhenAsked() { #expect(TextCleaner.clean("嗯，好", removeFillers: false) == "嗯，好") }
+    @Test func simplified() {
+        #expect(TextCleaner.simplified("開放時間：早上九點 OK") == "开放时间：早上九点 OK")
+        #expect(TextCleaner.simplified("東京へ行く") == "東京へ行く")
+    }
     @Test func join() {
         #expect(TextCleaner.join(["你好。", "", "世界"]) == "你好。世界")
         #expect(TextCleaner.join(["Hello there.", "How are you"]) == "Hello there. How are you")
