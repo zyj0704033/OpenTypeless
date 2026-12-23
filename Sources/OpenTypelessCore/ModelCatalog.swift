@@ -52,7 +52,7 @@ public enum ModelCatalog {
             let repo = "ggml-org/Qwen3-ASR-1.7B-GGUF", revision = "3b2c29585c2180452ccb14d3b6b58127f352400d"
             let model = "Qwen3-ASR-1.7B-Q8_0.gguf", audio = "mmproj-Qwen3-ASR-1.7B-Q8_0.gguf"
             return ModelInfo(
-                id: id, name: "Qwen3-ASR 1.7B", detail: "最大的模型，使用 GPU 运行",
+                id: id, name: "Qwen3-ASR 1.7B", detail: "最准，使用 GPU 运行，内存占用约 4.5 GB",
                 files: [
                     huggingFace(repo, revision, model, 2_165_035_232,
                                 "cd5f5ce9d7c9c03ff47d54d7f2726e63a39e61e3001640c5d08b6e4d3aed1e6d"),

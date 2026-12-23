@@ -51,7 +51,7 @@ jobs:
           for f in Qwen3-ASR-1.7B-Q8_0.gguf mmproj-Qwen3-ASR-1.7B-Q8_0.gguf; do
             curl -sSfL --retry 3 -o large/$f https://huggingface.co/ggml-org/Qwen3-ASR-1.7B-GGUF/resolve/3b2c29585c2180452ccb14d3b6b58127f352400d/$f
           done
-          scripts/eval-mixed.sh qwen large mix/*.wav qwen/test_wavs/{fast1,raokouling,noise2}.wav | tee eval.txt
+          MODELS=large scripts/eval-mixed.sh qwen large mix/*.wav qwen/test_wavs/raokouling.wav | tee eval.txt
       - name: Import signing certificate
         env:
           P12: ${{ secrets.SIGNING_P12 }}

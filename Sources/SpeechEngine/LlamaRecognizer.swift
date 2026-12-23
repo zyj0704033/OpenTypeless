@@ -33,7 +33,11 @@ public actor LlamaRecognizer: SpeechRecognizer {
     }
 
     private func run(_ samples: [Float]) -> String {
-        let prompt = "<|im_start|>system\n\(vocabulary.prefix(100).joined(separator: ", "))<|im_end|>\n"
+        // A bare list of English words can make the model translate Chinese speech into English,
+        // so the words are wrapped in a Chinese sentence.
+        let context = vocabulary.isEmpty ? ""
+            : "以下是中文普通话的语音输入，夹杂英文词，按原话记录。可能出现的词：\(vocabulary.prefix(100).joined(separator: "、"))。"
+        let prompt = "<|im_start|>system\n\(context)<|im_end|>\n"
             + "<|im_start|>user\n\(String(cString: ot_llama_audio_marker()))<|im_end|>\n<|im_start|>assistant\n"
         // Nobody speaks more than about 12 tokens a second; the limit stops runaway repetition.
         let limit = 40 + samples.count * 12 / AudioSegmenter.sampleRate

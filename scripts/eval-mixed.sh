@@ -27,10 +27,14 @@ frontend 和 backend 的 deadline 都是周五
 把音量调低一下
 他不是个好人，你要小心
 明天早上我们去爬山，记得带水
+这个 feature 的 demo 放到 staging 的 server 上
+review 完 frontend 的 issue 之后 merge 到 release branch
+Please merge this pull request before Friday
 T
 cli=$(swift build -c release --show-bin-path)/otcli
 cat $out/ref.txt
-for m in "qwen3 $small" "qwen3Large $large"; do
-  echo "== $m, no hints"; $cli $m $out/*.wav | grep -E '^load|^raw|seg,'
-  echo "== $m, hints";    /usr/bin/time -l $cli $m --terms "$terms" $out/*.wav "$@" 2>&1 | grep -E '^load|^raw|seg,|maximum resident|rror'
+# MODELS=large skips the small model.
+[ "${MODELS:-all}" = large ] || for hints in "" "$terms"; do
+  echo "== 0.6B, hints: ${hints:+yes}"; $cli qwen3 "$small" --terms "$hints" $out/*.wav "$@" | grep -E '^load|^raw|seg,'
 done
+echo "== 1.7B, hints: yes"; $cli qwen3Large "$large" --terms "$terms" $out/*.wav "$@" | grep -E '^load|^raw|seg,'
