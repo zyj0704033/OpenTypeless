@@ -21,6 +21,7 @@ enum Previews {
             ok = snapshot(SettingsView(state: state, tab: i), NSSize(width: 640, height: 560),
                           folder.appendingPathComponent("settings-\(name).png")) && ok
         }
+        ok = snapshot(GeneralTab(state: state, openPolish: {}), NSSize(width: 640, height: 1000), folder.appendingPathComponent("general-full.png")) && ok
         // The parts below the fold, then the unfolded prompt.
         ok = snapshot(PolishTab(state: state), NSSize(width: 640, height: 860), folder.appendingPathComponent("polish-full.png")) && ok
         state.settings.promptText += "\n7. 数字用阿拉伯数字。"

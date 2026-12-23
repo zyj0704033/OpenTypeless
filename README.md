@@ -135,7 +135,7 @@ xattr -dr com.apple.quarantine /Applications/OpenTypeless.app
 <details>
 <summary><b>怎么升级？</b></summary>
 
-退出应用，用新版本替换“应用程序”里的旧版本。权限、设置和模型都会保留。
+有新版本时，菜单栏菜单和“通用”页会提醒你。下载后退出应用，用新版本替换“应用程序”里的旧版本，再运行一次[安装第 2 步](#三步开始使用)的命令。权限、设置和模型都会保留。
 </details>
 
 <details>

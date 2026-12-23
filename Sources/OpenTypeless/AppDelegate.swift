@@ -24,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         state.onPhaseChange = { [weak self] in self?.updateIcon() }
         updateIcon()
         controller.activate()
+        Task { await state.watchForUpdates() }
         if !state.isReady { showSettings() }
     }
 
@@ -49,6 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         let status = NSMenuItem(title: state.statusText, action: nil, keyEquivalent: "")
         status.isEnabled = false
         menu.addItem(status)
+        if let update = state.update { add(menu, "有新版本 \(update.version)，去下载…", #selector(openUpdate)) }
         menu.addItem(.separator())
         add(menu, state.phase == .recording ? "结束并输入" : "开始听写", #selector(toggleDictation))
         if state.lastText != nil { add(menu, "复制上一条结果", #selector(copyLast)) }
@@ -70,6 +72,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     @objc private func toggleDictation() { controller.toggleFromMenu() }
     @objc private func copyLast() { if let t = state.lastText { TextInserter.copy(t) } }
     @objc private func togglePolish() { state.settings.polishEnabled.toggle() }
+    @objc private func openUpdate() { if let page = state.update?.page { NSWorkspace.shared.open(page) } }
     @objc private func quit() { NSApp.terminate(nil) }
 
     // MARK: Settings window

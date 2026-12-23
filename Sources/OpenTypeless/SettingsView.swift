@@ -60,6 +60,40 @@ private struct SetupRow<Action: View>: View {
     }
 }
 
+struct UpdateSection: View {
+    @Bindable var state: AppState
+    @State private var checking = false
+    @State private var result: String?
+
+    var body: some View {
+        Section("更新") {
+            LabeledContent(state.update.map { "有新版本 \($0.version)" } ?? "当前版本 \(AppState.version)") {
+                HStack {
+                    if let result { Text(result).foregroundStyle(.secondary) }
+                    if let update = state.update {
+                        Link("去下载", destination: update.page)
+                    } else {
+                        Button("检查更新") { check() }.disabled(checking)
+                    }
+                }
+            }
+            Toggle("每天自动检查更新", isOn: $state.settings.checkUpdates)
+        }
+    }
+
+    private func check() {
+        checking = true
+        result = nil
+        Task {
+            do {
+                try await state.checkForUpdate()
+                result = state.update == nil ? "已是最新版本" : nil
+            } catch { result = "连不上 GitHub，请稍后再试" }
+            checking = false
+        }
+    }
+}
+
 struct GeneralTab: View {
     @Bindable var state: AppState
     let openPolish: () -> Void
@@ -106,6 +140,7 @@ struct GeneralTab: View {
                 Toggle("中文统一输出为简体", isOn: $state.settings.simplifiedChinese)
                 Toggle("提示音", isOn: $state.settings.playSounds)
             }
+            UpdateSection(state: state)
             Section {
                 Toggle("登录时自动启动", isOn: $launchAtLogin).onChange(of: launchAtLogin) { _, on in
                     guard on != (SMAppService.mainApp.status == .enabled) else { return }

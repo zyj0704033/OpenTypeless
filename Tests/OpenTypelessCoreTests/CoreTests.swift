@@ -190,6 +190,18 @@ import Testing
     }
 }
 
+@Suite struct UpdateTests {
+    func release(_ tag: String) -> Release? { Release(reply: Data(#"{"tag_name":"\#(tag)","html_url":"https://example.com"}"#.utf8)) }
+
+    @Test func comparesVersions() throws {
+        let new = try #require(release("v0.10.0"))
+        #expect(new.page.absoluteString == "https://github.com/zyj0704033/OpenTypeless/releases/tag/v0.10.0")
+        #expect(new.isNewer(than: "0.9.9") && !new.isNewer(than: "0.10.0") && !new.isNewer(than: "1.0.0"))
+        #expect(!new.isNewer(than: "garbage"))
+        for bad in ["nightly", "v1", "v1.2.3-beta", "v1..2", "v-1.0.0", "v1.0.0/../x"] { #expect(release(bad) == nil) }
+    }
+}
+
 @Suite struct TermFinderTests {
     let entries = [("把 PR 帽子一下", "把 PR merge 一下"), ("张小凡说可以", "张小凡说可以。"), ("问问张小凡", "问问张小凡。"), ("用了一次 Foo", "用了一次 Foo。")]
         .map { HistoryEntry(raw: $0.0, text: $0.1, app: nil, seconds: 1) }

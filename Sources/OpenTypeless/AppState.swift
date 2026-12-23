@@ -32,6 +32,8 @@ final class AppState {
     var fnKeyConflict = false
     var problem: String?
     private(set) var findingTerms = false
+    /// A version newer than this one, if there is any.
+    private(set) var update: Release?
     let models: ModelStore
 
     @ObservationIgnored var onPhaseChange: (() -> Void)?
@@ -128,6 +130,25 @@ final class AppState {
             case .success(let r): recognizer = r; engine = .ready
             case .failure(let e): recognizer = nil; engine = .failed(e.localizedDescription)
             }
+        }
+    }
+
+    // MARK: Updates
+
+    nonisolated static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.0"
+
+    func checkForUpdate() async throws {
+        let latest = try await Release.latest()
+        update = latest.isNewer(than: Self.version) ? latest : nil
+    }
+
+    /// Looks once a day. Failures are ignored: the next look will do.
+    func watchForUpdates() async {
+        var last: Date?
+        while !Task.isCancelled {
+            if settings.checkUpdates, last.map({ Date().timeIntervalSince($0) > 86_400 }) ?? true,
+               (try? await checkForUpdate()) != nil { last = Date() }
+            try? await Task.sleep(for: .seconds(3600))
         }
     }
 

@@ -37,6 +37,7 @@ public struct Settings: Codable, Equatable, Sendable {
     public var translateTo = ""
     public var playSounds = true
     public var keepHistory = true
+    public var checkUpdates = true
     public var historyDays = 30
     public var dictionary = PersonalDictionary()
     /// Hint common software terms, which are otherwise often heard as similar Chinese words.
@@ -131,6 +132,7 @@ public struct Settings: Codable, Equatable, Sendable {
         read(.savedPrompts, &savedPrompts)
         read(.sendAppName, &sendAppName); read(.translateTo, &translateTo)
         read(.playSounds, &playSounds); read(.keepHistory, &keepHistory)
+        read(.checkUpdates, &checkUpdates)
         read(.historyDays, &historyDays); read(.dictionary, &dictionary)
         read(.techTerms, &techTerms); read(.learnTerms, &learnTerms)
         read(.learned, &learned); read(.blockedTerms, &blockedTerms)
