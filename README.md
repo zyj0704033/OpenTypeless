@@ -9,9 +9,9 @@
 
 <p align="center">
 <img src="https://img.shields.io/badge/macOS-15%2B-black?logo=apple" alt="macOS 15+">
-<img src="https://img.shields.io/badge/Apple_芯片-原生-black" alt="Apple 芯片原生">
+<img src="https://img.shields.io/badge/Apple_%E8%8A%AF%E7%89%87-%E5%8E%9F%E7%94%9F-black" alt="Apple 芯片原生">
 <img src="https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white" alt="Swift 6">
-<a href="LICENSE"><img src="https://img.shields.io/badge/许可证-MIT-blue" alt="MIT"></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-MIT-blue" alt="MIT"></a>
 </p>
 
 <p align="center">
