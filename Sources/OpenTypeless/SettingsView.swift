@@ -189,6 +189,12 @@ struct PolishTab: View {
     @State private var saved = false
     @State private var testing = false
     @State private var result: String?
+    @State private var sample = "嗯那个我们周三，不对，周四下午开会，然后你记得把文当带上"
+
+    private var rules: Binding<String> {
+        Binding(get: { state.settings.polishRules ?? Polisher.defaultRules },
+                set: { state.settings.polishRules = $0 == Polisher.defaultRules ? nil : $0 })
+    }
 
     var body: some View {
         Form {
@@ -216,11 +222,24 @@ struct PolishTab: View {
                 }
                 TextField("地址", text: $state.settings.baseURL)
                 TextField("模型", text: $state.settings.llmModel)
+            }
+            Section("试一试") {
+                TextField("原话", text: $sample, axis: .vertical)
                 HStack {
-                    Button("测试") { test() }.disabled(testing || !saved)
+                    Button("测试") { test() }.disabled(testing || !saved || sample.isEmpty)
                     if testing { ProgressView().controlSize(.small) }
                     if let result { Text(result).font(.callout).textSelection(.enabled) }
                 }
+            }
+            Section("提示词") {
+                TextEditor(text: rules).font(.callout).frame(height: 230)
+                HStack {
+                    Note(state.settings.polishRules == nil ? "正在使用内置提示词，会随版本更新。"
+                         : "正在使用你修改过的提示词，版本更新不会改动它。清空等于用内置的。")
+                    Spacer()
+                    Button("恢复内置") { state.settings.polishRules = nil }.disabled(state.settings.polishRules == nil)
+                }
+                Note("改完下一次听写就生效。整理程度、翻译和常用词会自动接在后面，不用写进来。")
             }
         }
         .formStyle(.grouped)
@@ -244,7 +263,9 @@ struct PolishTab: View {
             let start = Date()
             do {
                 let text = try await state.polisher().polish(PolishRequest(
-                    transcript: "嗯那个我们周三，不对，周四下午开会，然后你记得把文当带上", style: state.settings.polishStyle))
+                    transcript: sample, style: state.settings.polishStyle, vocabulary: state.settings.vocabulary,
+                    translateTo: state.settings.translateTo.isEmpty ? nil : state.settings.translateTo,
+                    rules: state.settings.polishRules))
                 result = "\(text)（\(String(format: "%.1f", Date().timeIntervalSince(start))) 秒）"
             } catch { result = "失败：\(error.localizedDescription)" }
             testing = false
@@ -323,21 +344,24 @@ struct HistoryTab: View {
     @Bindable var state: AppState
     @State private var query = ""
     @State private var confirmClear = false
-
-    private func detail(_ e: HistoryEntry) -> String {
-        var parts = [e.date.formatted(date: .abbreviated, time: .shortened)]
-        if let app = e.app { parts.append(app) }
-        parts.append(String(format: "说了 %.0f 秒", e.seconds))
-        if let s = e.recognizeSeconds {
-            parts.append((e.model.map { ModelCatalog.info($0).name + " " } ?? "") + String(format: "识别 %.1f 秒", s))
-        }
-        if let s = e.polishSeconds { parts.append(String(format: "润色 %.1f 秒", s)) }
-        return parts.joined(separator: " · ")
-    }
+    @State private var selected: Set<UUID> = []
+    @State private var copied = false
+    private static let recent = 20
 
     private var shown: [HistoryEntry] {
         query.isEmpty ? state.history.entries : state.history.entries.filter {
             $0.text.localizedCaseInsensitiveContains(query) || $0.raw.localizedCaseInsensitiveContains(query)
+        }
+    }
+
+    private var chosen: [HistoryEntry] { shown.filter { selected.contains($0.id) } }
+
+    private func copyReport() {
+        TextInserter.copy(HistoryEntry.report(chosen.isEmpty ? Array(shown.prefix(Self.recent)) : chosen))
+        copied = true
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            copied = false
         }
     }
 
@@ -348,20 +372,33 @@ struct HistoryTab: View {
                 Toggle("保存历史", isOn: $state.settings.keepHistory)
                 Button("清空…") { confirmClear = true }.disabled(state.history.entries.isEmpty)
             }
+            if !shown.isEmpty {
+                HStack {
+                    Button(chosen.isEmpty ? "复制最近 \(min(Self.recent, shown.count)) 条" : "复制所选 \(chosen.count) 条") { copyReport() }
+                    if !chosen.isEmpty { Button("取消选择") { selected = [] } }
+                    Note(copied ? "已复制" : "包含原文、结果和用时，方便反馈问题")
+                }
+            }
             if shown.isEmpty {
                 ContentUnavailableView(query.isEmpty ? "还没有记录" : "没有匹配的记录", systemImage: "text.bubble")
             } else {
                 List(shown) { entry in
                     HStack(alignment: .top) {
+                        Toggle("选择", isOn: Binding(
+                            get: { selected.contains(entry.id) },
+                            set: { on in
+                                copied = false
+                                if on { selected.insert(entry.id) } else { selected.remove(entry.id) }
+                            })).toggleStyle(.checkbox).labelsHidden()
                         VStack(alignment: .leading, spacing: 3) {
                             Text(entry.text).textSelection(.enabled)
                             if entry.raw != entry.text { Note("原文：" + entry.raw) }
-                            Text(detail(entry))
+                            Text(entry.detail)
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
                         Button { TextInserter.copy(entry.text) } label: { Image(systemName: "doc.on.doc") }
-                            .help("复制")
+                            .help("只复制结果")
                         Button { state.deleteHistory(entry.id) } label: { Image(systemName: "trash") }
                             .help("删除")
                     }

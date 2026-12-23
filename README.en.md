@@ -29,6 +29,7 @@ It recognizes speech on your Mac, then can use DeepSeek to tidy the text. A real
 - **On-device recognition.** With polishing off, it works offline once the model is downloaded.
 - **Cleans up speech**: removes fillers, keeps only your final wording, fixes misheard words, adds punctuation, and can translate.
 - **Learns your words**: names and terms are picked up from your history. Delete a wrong one and it stays gone.
+- **Editable prompt**: change the cleanup rules in the settings. They apply from the next dictation.
 - **Native**: written in Swift, lives in the menu bar.
 
 <p align="center"><img src="docs/images/settings-history.png" alt="History, showing what was heard and what was typed" width="560"></p>

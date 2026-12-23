@@ -16,6 +16,8 @@ public struct Settings: Codable, Equatable, Sendable {
     public var simplifiedChinese = true
     public var polishEnabled = true
     public var polishStyle: PolishStyle = .tidy
+    /// The user's own prompt. nil follows the built-in one, so that updates still improve it.
+    public var polishRules: String? = nil
     public var baseURL = "https://api.deepseek.com"
     public var llmModel = "deepseek-flash"
     public var sendAppName = false
@@ -74,6 +76,7 @@ public struct Settings: Codable, Equatable, Sendable {
         read(.removeFillers, &removeFillers); read(.simplifiedChinese, &simplifiedChinese)
         read(.polishEnabled, &polishEnabled)
         read(.polishStyle, &polishStyle); read(.baseURL, &baseURL); read(.llmModel, &llmModel)
+        polishRules = try? c.decodeIfPresent(String.self, forKey: .polishRules)
         read(.sendAppName, &sendAppName); read(.translateTo, &translateTo)
         read(.playSounds, &playSounds); read(.keepHistory, &keepHistory)
         read(.historyDays, &historyDays); read(.dictionary, &dictionary)

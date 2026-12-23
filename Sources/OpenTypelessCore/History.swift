@@ -20,6 +20,27 @@ public struct HistoryEntry: Codable, Equatable, Identifiable, Sendable {
     }
 }
 
+extension HistoryEntry {
+    /// When, where and how long, on one line.
+    public var detail: String {
+        var parts = [date.formatted(date: .abbreviated, time: .shortened)]
+        if let app { parts.append(app) }
+        parts.append(String(format: "说了 %.0f 秒", seconds))
+        if let s = recognizeSeconds {
+            parts.append((model.map { ModelCatalog.info($0).name + " " } ?? "") + String(format: "识别 %.1f 秒", s))
+        }
+        if let s = polishSeconds { parts.append(String(format: "润色 %.1f 秒", s)) }
+        return parts.joined(separator: " · ")
+    }
+
+    /// Several entries as text, with what was heard and what was typed, for reporting problems.
+    public static func report(_ entries: [HistoryEntry]) -> String {
+        entries.enumerated().map { i, e in
+            "\(i + 1). 原文：\(e.raw)\n   结果：\(e.raw == e.text ? "（同原文）" : e.text)\n   \(e.detail)"
+        }.joined(separator: "\n\n")
+    }
+}
+
 /// Local text-only history. Audio is never stored.
 public struct History: Sendable {
     public private(set) var entries: [HistoryEntry] = []  // newest first

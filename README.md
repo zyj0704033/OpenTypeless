@@ -42,6 +42,7 @@
 - **边说边识别**：停顿时就开始处理前面的内容，说得长也不用等很久。
 - **三种整理程度**：轻度、整理、正式，也可以直接翻译成其他语言。
 - **个人词典**：总是听错的词，写一行 `迪普西克 -> DeepSeek` 就能固定改对。
+- **提示词随便改**：在设置里直接编辑润色规则，下一次听写就生效，不满意可以一键恢复。
 - **原生应用**：用 Swift 编写，常驻菜单栏，不带浏览器内核。
 
 <table>
@@ -173,9 +174,9 @@ scripts/build-app.sh                                # 打包到 dist/
 | `Sources/SpeechEngine` | sherpa-onnx 和 llama.cpp 的封装 |
 | `Sources/otcli` | 用 WAV 文件跑完整流程的命令行工具 |
 
-润色用的提示词在 [`Polisher.swift`](Sources/OpenTypelessCore/Polisher.swift)。`OpenTypelessCore` 也可以在 Linux 上测试，用 `SHERPA_LIB` 和 `LLAMA_LIB` 指向两个引擎的动态库目录。
+内置的润色提示词在 [`Polisher.swift`](Sources/OpenTypelessCore/Polisher.swift)。`OpenTypelessCore` 也可以在 Linux 上测试，用 `SHERPA_LIB` 和 `LLAMA_LIB` 指向两个引擎的动态库目录。
 
-这是业余时间维护的项目，欢迎提 issue 和 PR，但不保证每个需求都会做。反馈识别问题时，请附上历史页里的“原文”和最终结果。
+这是业余时间维护的项目，欢迎提 issue 和 PR，但不保证每个需求都会做。反馈识别问题时，在历史页勾选相关记录，点“复制所选”，就能把原文和结果一起贴过来。粘贴前请先删掉私人内容。
 
 ## 致谢
 

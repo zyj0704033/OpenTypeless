@@ -144,7 +144,8 @@ final class DictationController {
             if settings.polishEnabled, translate != nil || cleaned.count > 5 {
                 let request = PolishRequest(
                     transcript: cleaned, style: settings.polishStyle, vocabulary: settings.vocabulary,
-                    appName: settings.sendAppName ? target?.localizedName : nil, translateTo: translate)
+                    appName: settings.sendAppName ? target?.localizedName : nil, translateTo: translate,
+                    rules: settings.polishRules)
                 do {
                     let timeout = min(40, 10 + Double(cleaned.count) / 60)
                     text = settings.dictionary.apply(to: try await state.polisher(timeout: timeout).polish(request))

@@ -120,6 +120,13 @@ import Testing
         #expect((body["thinking"] as? [String: String])?["type"] == "disabled")
         #expect(String(data: r.httpBody!, encoding: .utf8)!.contains("Kubernetes"))
     }
+    @Test func ownRules() {
+        let standard = Polisher.systemPrompt(for: .init(transcript: "a", style: .light, vocabulary: ["Kubernetes"]))
+        #expect(standard.hasPrefix(Polisher.defaultRules) && standard.contains("不要翻译"))
+        #expect(Polisher.systemPrompt(for: .init(transcript: "a", style: .light, vocabulary: ["Kubernetes"], rules: " \n")) == standard)
+        let own = Polisher.systemPrompt(for: .init(transcript: "a", style: .light, vocabulary: ["Kubernetes"], translateTo: "英文", rules: "我的规则"))
+        #expect(own.hasPrefix("我的规则\n整理后翻译成英文") && own.contains("Kubernetes") && !own.contains("改口"))
+    }
     @Test func refusesPlainHTTP() {
         let bad = Polisher(baseURL: "http://example.com", model: "m", apiKey: "k")
         #expect(throws: PolishError.badURL) { try bad.urlRequest(for: .init(transcript: "a", style: .light)) }
@@ -167,7 +174,7 @@ import Testing
     @Test func settings() throws {
         defer { try? FileManager.default.removeItem(at: dir) }
         let url = dir.appendingPathComponent("settings.json")
-        var s = Settings(); s.trigger = .rightOption; s.dictionary.terms = ["A"]
+        var s = Settings(); s.trigger = .rightOption; s.dictionary.terms = ["A"]; s.polishRules = "我的规则"
         s.lastTermSearch = Date(timeIntervalSince1970: 1_000_000); s.learned = [LearnedTerm(term: "B", heard: "C")]
         try s.save(to: url)
         #expect(Settings.load(from: url) == s)
@@ -194,6 +201,14 @@ import Testing
         #expect(s.vocabulary == ["Merge", "张三", "Foo"] && s.blockedTerms == ["李四"])
         s.learn((0..<80).map { LearnedTerm(term: "t\($0)") })
         #expect(s.learned.count == Settings.learnedLimit && s.learned[0].term == "t0")
+    }
+    @Test func report() {
+        let text = HistoryEntry.report([
+            .init(raw: "嗯你好", text: "你好。", app: "微信", seconds: 3, model: .qwen3, recognizeSeconds: 1, polishSeconds: 0.5),
+            .init(raw: "好", text: "好", app: nil, seconds: 1),
+        ])
+        #expect(text.hasPrefix("1. 原文：嗯你好\n   结果：你好。\n"))
+        #expect(text.contains("微信 · 说了 3 秒 · Qwen3-ASR 0.6B 识别 1.0 秒 · 润色 0.5 秒\n\n2. 原文：好\n   结果：（同原文）"))
     }
     @Test func history() throws {
         defer { try? FileManager.default.removeItem(at: dir) }
