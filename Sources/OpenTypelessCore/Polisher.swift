@@ -36,7 +36,7 @@ public struct PolishRequest: Sendable {
 }
 
 public enum PolishError: Error, Equatable, LocalizedError {
-    case missingKey, badURL, unauthorized, noBalance, rateLimited
+    case missingKey, badURL, unauthorized, noBalance, rateLimited, timedOut
     case server(Int, String)
     case unusable(String)
 
@@ -47,6 +47,7 @@ public enum PolishError: Error, Equatable, LocalizedError {
         case .unauthorized: return "API Key 无效"
         case .noBalance: return "账户余额不足"
         case .rateLimited: return "请求太频繁，请稍后再试"
+        case .timedOut: return "请求超时"
         case .server(let code, let message): return "服务返回错误 \(code)：\(message)"
         case .unusable(let why): return "模型返回的结果不可用：\(why)"
         }
@@ -154,7 +155,18 @@ public struct Polisher: Sendable {
     }
 
     public func polish(_ r: PolishRequest) async throws -> String {
-        let (data, response) = try await URLSession.shared.data(for: urlRequest(for: r))
+        let request = try urlRequest(for: r)
+        // URLRequest's own timeout restarts whenever bytes arrive, and a busy server may send
+        // keep-alive blank lines for minutes. The user is waiting, so enforce a real deadline.
+        let (data, response) = try await withThrowingTaskGroup(of: (Data, URLResponse).self) { group in
+            group.addTask { try await URLSession.shared.data(for: request) }
+            group.addTask { [timeout] in
+                try await Task.sleep(nanoseconds: UInt64(timeout * 1e9))
+                throw PolishError.timedOut
+            }
+            defer { group.cancelAll() }
+            return try await group.next()!
+        }
         return try Self.parse(status: (response as? HTTPURLResponse)?.statusCode ?? 0, data: data, request: r)
     }
 }
