@@ -324,6 +324,17 @@ struct HistoryTab: View {
     @State private var query = ""
     @State private var confirmClear = false
 
+    private func detail(_ e: HistoryEntry) -> String {
+        var parts = [e.date.formatted(date: .abbreviated, time: .shortened)]
+        if let app = e.app { parts.append(app) }
+        parts.append(String(format: "说了 %.0f 秒", e.seconds))
+        if let s = e.recognizeSeconds {
+            parts.append((e.model.map { ModelCatalog.info($0).name + " " } ?? "") + String(format: "识别 %.1f 秒", s))
+        }
+        if let s = e.polishSeconds { parts.append(String(format: "润色 %.1f 秒", s)) }
+        return parts.joined(separator: " · ")
+    }
+
     private var shown: [HistoryEntry] {
         query.isEmpty ? state.history.entries : state.history.entries.filter {
             $0.text.localizedCaseInsensitiveContains(query) || $0.raw.localizedCaseInsensitiveContains(query)
@@ -345,7 +356,7 @@ struct HistoryTab: View {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(entry.text).textSelection(.enabled)
                             if entry.raw != entry.text { Note("原文：" + entry.raw) }
-                            Text("\(entry.date.formatted(date: .abbreviated, time: .shortened)) \(entry.app ?? "")")
+                            Text(detail(entry))
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()

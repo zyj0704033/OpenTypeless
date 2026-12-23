@@ -204,6 +204,9 @@ import Testing
         #expect(History(url: url).entries.map(\.text) == ["new"])
         let mode = try FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? NSNumber
         #expect(mode?.intValue == 0o600)
+        // Entries written by 0.1.x have no timing fields.
+        try Data(#"[{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","date":0,"raw":"a","text":"b","seconds":1}]"#.utf8).write(to: url)
+        #expect(History(url: url).entries.map(\.text) == ["b"])
         try h.clear()
         #expect(History(url: url).entries.isEmpty)
     }

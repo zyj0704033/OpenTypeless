@@ -7,10 +7,16 @@ public struct HistoryEntry: Codable, Equatable, Identifiable, Sendable {
     public var text: String
     public var app: String?
     public var seconds: Double
+    public var model: ModelID?
+    /// Waiting time after the user stopped talking.
+    public var recognizeSeconds: Double?
+    public var polishSeconds: Double?
 
-    public init(id: UUID = UUID(), date: Date = Date(), raw: String, text: String, app: String?, seconds: Double) {
+    public init(id: UUID = UUID(), date: Date = Date(), raw: String, text: String, app: String?, seconds: Double,
+                model: ModelID? = nil, recognizeSeconds: Double? = nil, polishSeconds: Double? = nil) {
         self.id = id; self.date = date; self.raw = raw; self.text = text
         self.app = app; self.seconds = seconds
+        self.model = model; self.recognizeSeconds = recognizeSeconds; self.polishSeconds = polishSeconds
     }
 }
 

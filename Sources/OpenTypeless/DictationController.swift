@@ -120,10 +120,14 @@ final class DictationController {
         state.phase = .processing
         hud.showProcessing()
         let id = session
-        let seconds = Date().timeIntervalSince(startedAt)
+        let stopped = Date()
+        let seconds = stopped.timeIntervalSince(startedAt)
+        let model = state.recognizer?.model
         let target = NSWorkspace.shared.frontmostApplication
         work = Task {
             let raw = await transcription.value
+            let recognized = Date()
+            var polished: Date?
             guard session == id, !Task.isCancelled else { return }
             let settings = state.settings
             let script = settings.simplifiedChinese ? TextCleaner.simplified(raw) : raw
@@ -144,6 +148,7 @@ final class DictationController {
                 do {
                     let timeout = min(40, 10 + Double(cleaned.count) / 60)
                     text = settings.dictionary.apply(to: try await state.polisher(timeout: timeout).polish(request))
+                    polished = Date()
                 } catch PolishError.missingKey {
                     // Not set up yet; the settings window says so. No need to nag on every dictation.
                 } catch {
@@ -151,7 +156,9 @@ final class DictationController {
                 }
             }
             guard session == id, !Task.isCancelled else { return }
-            state.record(HistoryEntry(raw: raw, text: text, app: target?.localizedName, seconds: seconds))
+            state.record(HistoryEntry(raw: raw, text: text, app: target?.localizedName, seconds: seconds, model: model,
+                recognizeSeconds: recognized.timeIntervalSince(stopped),
+                polishSeconds: polished?.timeIntervalSince(recognized)))
             // Never type into a different app than the one the user was dictating to.
             if NSWorkspace.shared.frontmostApplication?.processIdentifier == target?.processIdentifier {
                 TextInserter.insert(text)

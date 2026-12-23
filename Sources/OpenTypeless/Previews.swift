@@ -13,7 +13,7 @@ enum Previews {
         state.settings.dictionary = PersonalDictionary(text: "DeepSeek\nKubernetes\n迪普西克 -> DeepSeek")
         state.settings.learned = [LearnedTerm(term: "merge", heard: "帽子"), LearnedTerm(term: "张小凡")]
         state.record(HistoryEntry(raw: "嗯那个我们周三，不对，周四下午开会", text: "我们周四下午开会。", app: "微信", seconds: 4))
-        state.record(HistoryEntry(raw: "这个 PR 我看过了没问题", text: "这个 PR 我看过了，没问题。", app: "Slack", seconds: 3))
+        state.record(HistoryEntry(raw: "这个 PR 我看过了没问题", text: "这个 PR 我看过了，没问题。", app: "Slack", seconds: 3, model: .qwen3Large, recognizeSeconds: 1.2, polishSeconds: 0.9))
 
         var ok = true
         for (i, name) in ["general", "models", "polish", "dictionary", "history"].enumerated() {
