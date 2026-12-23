@@ -44,13 +44,18 @@ public struct AudioSegmenter: Sendable {
         return out
     }
 
-    /// Returns whatever is left and clears the state. A short, faint remainder after a cut
-    /// (breath, key noise) is dropped, because recognizers turn it into invented words.
+    /// Returns whatever is left and clears the state. A remainder without any sustained
+    /// sound (only breath, taps or key clicks) is dropped: recognizers turn it into invented words.
     public mutating func finish() -> [Float] {
         defer { buffer = []; levels = []; speechLevel = 0 }
-        if speechLevel > 0, buffer.count < Self.sampleRate * 3 / 2 {
+        if speechLevel > 0 {
             let audible = max(0.003, speechLevel * 0.15)
-            if levels.filter({ $0 > audible }).count < 8 { return [] }
+            var run = 0, longest = 0
+            for level in levels {
+                run = level > audible ? run + 1 : 0
+                longest = max(longest, run)
+            }
+            if longest < 5 { return [] }  // a spoken syllable lasts at least 100 ms
         }
         return buffer
     }

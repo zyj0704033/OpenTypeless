@@ -67,11 +67,16 @@ final class AppState {
     // MARK: Permissions
 
     func refreshPermissions() {
-        micGranted = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
-        accessibilityGranted = AXIsProcessTrusted()
+        // Runs every few seconds; assign only real changes so that views do not redraw for nothing.
+        let mic = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
+        if mic != micGranted { micGranted = mic }
+        let accessibility = AXIsProcessTrusted()
+        if accessibility != accessibilityGranted { accessibilityGranted = accessibility }
         // 0 means "do nothing"; anything else makes macOS react to the Fn/Globe key too.
+        CFPreferencesAppSynchronize("com.apple.HIToolbox" as CFString)
         let usage = CFPreferencesCopyAppValue("AppleFnUsageType" as CFString, "com.apple.HIToolbox" as CFString) as? Int
-        fnKeyConflict = settings.trigger == .fn && usage != 0
+        let conflict = settings.trigger == .fn && usage != 0
+        if conflict != fnKeyConflict { fnKeyConflict = conflict }
     }
 
     func requestMicrophone() {

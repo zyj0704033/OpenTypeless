@@ -87,6 +87,8 @@ import Testing
     @Test func faintTailIsDropped() {
         let faint = split(tone(8) + quiet(1) + tone(0.2, 0.02) + quiet(0.2))
         #expect(faint.count == 2 && faint[1].isEmpty)
+        let clicks = (0..<12).flatMap { _ in tone(0.04) + quiet(0.16) }
+        #expect(split(tone(8) + quiet(1) + clicks)[1].isEmpty)
         #expect(!split(tone(8) + quiet(1) + tone(0.3))[1].isEmpty)
     }
     @Test func forcedCutLosesNothing() {
