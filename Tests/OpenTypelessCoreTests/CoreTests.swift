@@ -1,0 +1,154 @@
+import Foundation
+import Testing
+@testable import OpenTypelessCore
+
+@Suite struct HotkeyTests {
+    func run(_ events: [HotkeyStateMachine.Event]) -> [HotkeyStateMachine.Command] {
+        var m = HotkeyStateMachine()
+        return events.compactMap { m.handle($0) }
+    }
+
+    @Test func holdToTalk() { #expect(run([.triggerDown(0), .triggerUp(2)]) == [.start, .finish]) }
+    @Test func tapForHandsFree() {
+        #expect(run([.triggerDown(0), .triggerUp(0.1), .otherKeyDown, .triggerDown(5), .triggerUp(5.1)]) == [.start, .finish])
+    }
+    @Test func comboCancels() {
+        #expect(run([.triggerDown(0), .otherKeyDown, .otherKeyDown, .triggerUp(1), .triggerDown(2), .triggerUp(4)])
+            == [.start, .cancel, .start, .finish])
+    }
+    @Test func escape() {
+        #expect(run([.triggerDown(0), .triggerUp(0.1), .escape, .escape]) == [.start, .cancel])
+        #expect(run([.triggerDown(0), .escape, .triggerUp(1)]) == [.start, .cancel])
+    }
+    @Test func appReset() {
+        #expect(run([.triggerDown(0), .reset, .triggerUp(9), .triggerDown(10)]) == [.start, .start])
+        #expect(run([.startedExternally, .triggerDown(3), .triggerUp(3.1)]) == [.finish])
+    }
+}
+
+@Suite struct TextTests {
+    @Test(arguments: [
+        ("嗯，我觉得可以。", "我觉得可以。"),
+        ("我觉得，呃，可以", "我觉得，可以"),
+        ("Um, I think uh it works", "I think it works"),
+        ("The umbrella is here, err on the side of caution", "The umbrella is here, err on the side of caution"),
+        ("今天 天气 不错", "今天天气不错"),
+        ("用 Python 写", "用 Python 写"),
+        ("<|zh|><|NEUTRAL|>你好", "你好"),
+        ("额外的费用", "额外的费用"),
+        ("他说：额度不够", "他说：额度不够"),
+        ("嗯。", ""),
+        ("第一行\n第二行", "第一行\n第二行"),
+    ]) func clean(input: String, expected: String) { #expect(TextCleaner.clean(input) == expected) }
+
+    @Test func keepsFillersWhenAsked() { #expect(TextCleaner.clean("嗯，好", removeFillers: false) == "嗯，好") }
+    @Test func join() {
+        #expect(TextCleaner.join(["你好。", "", "世界"]) == "你好。世界")
+        #expect(TextCleaner.join(["Hello there.", "How are you"]) == "Hello there. How are you")
+    }
+    @Test func dictionary() {
+        let d = PersonalDictionary(text: "DeepSeek\n\n迪普西克 -> DeepSeek\n吉特哈布→GitHub\nDeepSeek\nC++\n bad -> ")
+        #expect(d.terms == ["DeepSeek", "C++"])
+        #expect(d.vocabulary == ["DeepSeek", "C++", "GitHub"])
+        #expect(d.apply(to: "用deepseek和迪普西克，传到吉特哈布") == "用DeepSeek和DeepSeek，传到GitHub")
+        #expect(PersonalDictionary(terms: ["Go"]).apply(to: "go to google") == "Go to google")
+        #expect(PersonalDictionary(rules: [.init(heard: "价格", written: "$1")]).apply(to: "价格") == "$1")
+        #expect(PersonalDictionary(text: d.text) == d)
+    }
+}
+
+@Suite struct AudioTests {
+    func tone(_ s: Double, _ a: Float = 0.2) -> [Float] { (0..<Int(s * 16000)).map { a * sin(Float($0) * 0.08) } }
+    func quiet(_ s: Double) -> [Float] { tone(s, 0.0005) }
+
+    func split(_ x: [Float]) -> [[Float]] {
+        var s = AudioSegmenter(); var out: [[Float]] = []
+        for i in stride(from: 0, to: x.count, by: 1600) { out += s.append(Array(x[i..<min(i + 1600, x.count)])) }
+        return out + [s.finish()]
+    }
+
+    @Test func shortStaysWhole() { #expect(split(tone(5)).count == 1) }
+    @Test func cutsAtPause() {
+        let parts = split(tone(10) + quiet(0.8) + tone(5))
+        #expect(parts.count == 2)
+        #expect(abs(Double(parts[0].count) / 16000 - 10.3) < 0.4)
+    }
+    @Test func forcedCutLosesNothing() {
+        let x = tone(70), parts = split(x)
+        #expect(parts.count >= 3)
+        #expect(parts.allSatisfy { $0.count <= 24 * 16000 + 1600 })
+        #expect(parts.flatMap { $0 } == x)
+    }
+    @Test func speechGate() {
+        #expect(!AudioLevel.hasSpeech(quiet(3)))
+        #expect(!AudioLevel.hasSpeech([]))
+        #expect(AudioLevel.hasSpeech(quiet(1) + tone(0.4)))
+    }
+}
+
+@Suite struct PolisherTests {
+    let p = Polisher(baseURL: "https://api.deepseek.com/", model: "deepseek-flash", apiKey: "k")
+    func reply(_ text: String, finish: String = "stop") throws -> Data {
+        try JSONSerialization.data(withJSONObject:
+            ["choices": [["message": ["content": text], "finish_reason": finish]]])
+    }
+
+    @Test func request() throws {
+        let r = try p.urlRequest(for: .init(transcript: "你好", style: .tidy, vocabulary: ["Kubernetes"]))
+        #expect(r.url?.absoluteString == "https://api.deepseek.com/chat/completions")
+        #expect(r.value(forHTTPHeaderField: "Authorization") == "Bearer k")
+        let body = try #require(try JSONSerialization.jsonObject(with: r.httpBody!) as? [String: Any])
+        #expect(body["model"] as? String == "deepseek-flash")
+        #expect((body["thinking"] as? [String: String])?["type"] == "disabled")
+        #expect(String(data: r.httpBody!, encoding: .utf8)!.contains("Kubernetes"))
+    }
+    @Test func refusesPlainHTTP() {
+        let bad = Polisher(baseURL: "http://example.com", model: "m", apiKey: "k")
+        #expect(throws: PolishError.badURL) { try bad.urlRequest(for: .init(transcript: "a", style: .light)) }
+        let noKey = Polisher(baseURL: "https://a.com", model: "m", apiKey: "")
+        #expect(throws: PolishError.missingKey) { try noKey.urlRequest(for: .init(transcript: "a", style: .light)) }
+    }
+    @Test func parsing() throws {
+        let r = PolishRequest(transcript: "怎么做蛋糕", style: .tidy)
+        #expect(try Polisher.parse(status: 200, data: reply("<transcript>怎么做蛋糕？</transcript>"), request: r) == "怎么做蛋糕？")
+        let long = try reply(String(repeating: "首先准备面粉。", count: 30))
+        #expect(throws: PolishError.self) { try Polisher.parse(status: 200, data: long, request: r) }
+        let cut = try reply("怎么", finish: "length")
+        #expect(throws: PolishError.self) { try Polisher.parse(status: 200, data: cut, request: r) }
+        #expect(throws: PolishError.unauthorized) { try Polisher.parse(status: 401, data: Data(), request: r) }
+        #expect(throws: PolishError.noBalance) { try Polisher.parse(status: 402, data: Data(), request: r) }
+        #expect(throws: PolishError.server(500, "boom")) {
+            try Polisher.parse(status: 500, data: Data(#"{"error":{"message":"boom"}}"#.utf8), request: r)
+        }
+    }
+}
+
+@Suite struct StorageTests {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+
+    @Test func settings() throws {
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appendingPathComponent("settings.json")
+        var s = Settings(); s.trigger = .rightOption; s.dictionary.terms = ["A"]
+        try s.save(to: url)
+        #expect(Settings.load(from: url) == s)
+        try Data(#"{"trigger":"unknown","llmModel":"x"}"#.utf8).write(to: url)
+        let partial = Settings.load(from: url)
+        #expect(partial.trigger == .fn && partial.llmModel == "x")
+        try Data("garbage".utf8).write(to: url)
+        #expect(Settings.load(from: url) == Settings())
+        #expect(try String(contentsOf: url.appendingPathExtension("broken"), encoding: .utf8) == "garbage")
+    }
+    @Test func history() throws {
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appendingPathComponent("h.json")
+        var h = History(url: url)
+        try h.add(.init(date: Date(timeIntervalSinceNow: -86400 * 40), raw: "old", text: "old", app: nil, seconds: 1), keepDays: 90)
+        try h.add(.init(raw: "new", text: "new", app: nil, seconds: 1), keepDays: 30)
+        #expect(History(url: url).entries.map(\.text) == ["new"])
+        let mode = try FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? NSNumber
+        #expect(mode?.intValue == 0o600)
+        try h.clear()
+        #expect(History(url: url).entries.isEmpty)
+    }
+}

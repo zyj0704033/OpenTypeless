@@ -11,3 +11,10 @@
 # Logs and temp files
 *.log
 *.tmp
+
+# Build
+.build/
+vendor/
+dist/
+DerivedData/
+models/

@@ -1,0 +1,151 @@
+import AppKit
+import AVFoundation
+import Observation
+import OpenTypelessCore
+import SpeechEngine
+
+/// Settings, history, permissions and model status shared by the UI and the controller.
+@MainActor @Observable
+final class AppState {
+    enum Phase { case idle, recording, processing }
+    enum Engine: Equatable { case missing, loading, ready, failed(String) }
+
+    static let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("OpenTypeless")
+
+    var settings: Settings {
+        didSet {
+            guard settings != oldValue else { return }
+            do { try settings.save(to: settingsURL) } catch { problem = "设置没有保存：\(error.localizedDescription)" }
+            if settings.model != oldValue.model
+                || (settings.model == .qwen3 && settings.dictionary.vocabulary != oldValue.dictionary.vocabulary) {
+                scheduleEngineReload()
+            }
+        }
+    }
+    private(set) var history: History
+    var phase: Phase = .idle { didSet { onPhaseChange?() } }
+    var engine: Engine = .missing
+    var micGranted = false
+    var accessibilityGranted = false
+    var fnKeyConflict = false
+    var problem: String?
+    let models: ModelStore
+
+    @ObservationIgnored var onPhaseChange: (() -> Void)?
+    @ObservationIgnored private(set) var recognizer: Recognizer?
+    @ObservationIgnored private var reload: Task<Void, Never>?
+    @ObservationIgnored private let settingsURL: URL
+
+    init(folder: URL = AppState.folder) {
+        settingsURL = folder.appendingPathComponent("settings.json")
+        settings = Settings.load(from: settingsURL)
+        history = History(url: folder.appendingPathComponent("history.json"))
+        models = ModelStore(folder: folder.appendingPathComponent("Models"))
+        models.onInstalled = { [weak self] id in
+            if self?.settings.model == id { self?.scheduleEngineReload(delay: 0) }
+        }
+        refreshPermissions()
+    }
+
+    var isReady: Bool { micGranted && accessibilityGranted && models.isInstalled(settings.model) }
+
+    var lastText: String? { history.entries.first?.text ?? unsavedLastText }
+    @ObservationIgnored private var unsavedLastText: String?
+
+    var statusText: String {
+        if !micGranted { return "需要麦克风权限" }
+        if !accessibilityGranted { return "需要辅助功能权限" }
+        switch engine {
+        case .missing: return "需要下载语音模型"
+        case .loading: return "正在加载语音模型…"
+        case .failed(let why): return why
+        case .ready: return "就绪：按住 \(settings.trigger.label) 说话"
+        }
+    }
+
+    // MARK: Permissions
+
+    func refreshPermissions() {
+        micGranted = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
+        accessibilityGranted = AXIsProcessTrusted()
+        // 0 means "do nothing"; anything else makes macOS react to the Fn/Globe key too.
+        let usage = CFPreferencesCopyAppValue("AppleFnUsageType" as CFString, "com.apple.HIToolbox" as CFString) as? Int
+        fnKeyConflict = settings.trigger == .fn && usage != 0
+    }
+
+    func requestMicrophone() {
+        if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined {
+            AVCaptureDevice.requestAccess(for: .audio) { _ in
+                Task { @MainActor in self.refreshPermissions() }
+            }
+        } else {
+            Self.openSettings("com.apple.preference.security?Privacy_Microphone")
+        }
+    }
+
+    func requestAccessibility() {
+        let key = "AXTrustedCheckOptionPrompt" as CFString
+        _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
+        Self.openSettings("com.apple.preference.security?Privacy_Accessibility")
+    }
+
+    static func openSettings(_ pane: String) {
+        if let url = URL(string: "x-apple.systempreferences:" + pane) { NSWorkspace.shared.open(url) }
+    }
+
+    // MARK: Speech engine
+
+    func scheduleEngineReload(delay: Double = 1.5) {
+        reload?.cancel()
+        let id = settings.model
+        guard models.isInstalled(id) else {
+            recognizer = nil
+            engine = .missing
+            return
+        }
+        reload = Task {
+            // Typing in the dictionary changes the vocabulary on every keystroke; wait for a pause.
+            if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
+            if Task.isCancelled { return }
+            if recognizer?.model != id { recognizer = nil; engine = .loading }
+            let folder = models.folder(id), words = settings.dictionary.vocabulary
+            let result = await Task.detached(priority: .userInitiated) {
+                Result { try Recognizer(model: id, directory: folder, vocabulary: words) }
+            }.value
+            if Task.isCancelled { return }
+            switch result {
+            case .success(let r): recognizer = r; engine = .ready
+            case .failure(let e): recognizer = nil; engine = .failed(e.localizedDescription)
+            }
+        }
+    }
+
+    // MARK: History
+
+    func record(_ entry: HistoryEntry) {
+        unsavedLastText = entry.text
+        guard settings.keepHistory else { return }
+        save { try history.add(entry, keepDays: settings.historyDays) }
+    }
+    func deleteHistory(_ id: UUID) { save { try history.remove(id) } }
+    func clearHistory() { unsavedLastText = nil; save { try history.clear() } }
+    private func save(_ work: () throws -> Void) {
+        do { try work() } catch { problem = "历史记录没有保存：\(error.localizedDescription)" }
+    }
+
+    func polisher(timeout: TimeInterval = 12) -> Polisher {
+        Polisher(baseURL: settings.baseURL, model: settings.llmModel, apiKey: APIKeyStore.read() ?? "", timeout: timeout)
+    }
+}
+
+extension TriggerKey {
+    var label: String {
+        switch self {
+        case .fn: return "Fn"
+        case .rightOption: return "右 Option"
+        case .rightCommand: return "右 Command"
+        case .rightControl: return "右 Control"
+        }
+    }
+}

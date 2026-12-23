@@ -1,0 +1,62 @@
+name: build
+# Mac minutes are billed at a high rate on private repos, so this only runs on demand or for a version tag.
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  mac:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            vendor
+            models
+          key: deps-sherpa-2.0.4-sense-20240717
+      - run: scripts/fetch-sherpa.sh
+      - name: Unit tests
+        run: swift test
+      - name: Recognize real speech
+        run: |
+          if [ ! -f models/sense/tokens.txt ]; then
+            mkdir -p models/sense
+            curl -sSfL --retry 3 https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2 | tar xj -C models/sense --strip-components 1
+          fi
+          swift run -c release otcli senseVoice models/sense models/sense/test_wavs/zh.wav models/sense/test_wavs/en.wav | tee asr.txt
+          grep -q '开放时间' asr.txt
+      - name: Import signing certificate
+        env:
+          P12: ${{ secrets.SIGNING_P12 }}
+          PASS: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          k=$RUNNER_TEMP/sign.keychain-db
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/sign.p12"
+          security create-keychain -p tmp "$k"
+          security unlock-keychain -p tmp "$k"
+          security import "$RUNNER_TEMP/sign.p12" -k "$k" -P "$PASS" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k tmp "$k" >/dev/null
+          security list-keychains -d user -s "$k" login.keychain-db
+          id=$(security find-identity -p codesigning "$k" | grep -oE '[0-9A-F]{40}' | head -1)
+          echo "SIGN_IDENTITY=$id" >> "$GITHUB_ENV"
+          rm "$RUNNER_TEMP/sign.p12"
+      - name: Build the app
+        run: VERSION="${GITHUB_REF_NAME#v}" && [[ $GITHUB_REF == refs/tags/* ]] || VERSION=0.0.0; VERSION=$VERSION scripts/build-app.sh
+      - name: Draw the UI
+        run: dist/OpenTypeless.app/Contents/MacOS/OpenTypeless --render-previews previews
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenTypeless
+          path: |
+            dist/*.zip
+            previews
+          retention-days: 7
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/*.zip --title "$GITHUB_REF_NAME" --generate-notes

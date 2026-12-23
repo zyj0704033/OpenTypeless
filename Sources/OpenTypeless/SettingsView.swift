@@ -1,0 +1,298 @@
+import OpenTypelessCore
+import ServiceManagement
+import SwiftUI
+
+struct SettingsView: View {
+    @Bindable var state: AppState
+    @State var tab = 0
+
+    var body: some View {
+        TabView(selection: $tab) {
+            GeneralTab(state: state).tabItem { Text("通用") }.tag(0)
+            ModelTab(state: state).tabItem { Text("语音识别") }.tag(1)
+            PolishTab(state: state).tabItem { Text("AI 润色") }.tag(2)
+            DictionaryTab(state: state).tabItem { Text("词典") }.tag(3)
+            HistoryTab(state: state).tabItem { Text("历史") }.tag(4)
+        }
+        .padding(16)
+        .frame(width: 640, height: 560)
+        .alert("出现问题", isPresented: .init(get: { state.problem != nil }, set: { if !$0 { state.problem = nil } })) {
+            Button("好") {}
+        } message: { Text(state.problem ?? "") }
+    }
+}
+
+private struct Note: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View {
+        Text(text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+private struct SetupRow<Action: View>: View {
+    let done: Bool
+    let title: String
+    let detail: String
+    @ViewBuilder let action: Action
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Image(systemName: done ? "checkmark.circle.fill" : "circle")
+                .foregroundStyle(done ? Color.green : Color.secondary)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                if !done { Note(detail) }
+            }
+            Spacer()
+            if !done { action }
+        }
+    }
+}
+
+struct GeneralTab: View {
+    @Bindable var state: AppState
+    @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
+
+    var body: some View {
+        Form {
+            Section("准备工作") {
+                SetupRow(done: state.micGranted, title: "麦克风权限", detail: "用来听你说话，录音只在本机识别，不会保存。") {
+                    Button("授权") { state.requestMicrophone() }
+                }
+                SetupRow(done: state.accessibilityGranted, title: "辅助功能权限",
+                         detail: "用来响应快捷键，并把文字输入到其他应用。在系统设置里打开 OpenTypeless 的开关。") {
+                    Button("授权") { state.requestAccessibility() }
+                }
+                SetupRow(done: state.models.isInstalled(state.settings.model), title: "语音模型",
+                         detail: "首次使用需要下载，之后离线识别。") {
+                    ModelAction(state: state, id: state.settings.model)
+                }
+                if state.fnKeyConflict {
+                    SetupRow(done: false, title: "Fn 键被系统占用",
+                             detail: "在“键盘”设置里把“按下 🌐 键时”改为“不执行任何操作”，否则按 Fn 会同时触发系统功能。") {
+                        Button("打开键盘设置") { AppState.openSettings("com.apple.Keyboard-Settings.extension") }
+                    }
+                }
+            }
+            Section("听写") {
+                Picker("快捷键", selection: $state.settings.trigger) {
+                    ForEach(TriggerKey.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
+                Note("按住说话，松开输入。轻点一下进入免按住模式，再点一下结束。按 Esc 取消。")
+                Picker("麦克风", selection: $state.settings.microphoneUID) {
+                    Text("跟随系统").tag(String?.none)
+                    ForEach(AudioRecorder.microphones(), id: \.id) { Text($0.name).tag(String?.some($0.id)) }
+                }
+                Toggle("自动去掉“嗯、呃、um”等语气词", isOn: $state.settings.removeFillers)
+                Toggle("提示音", isOn: $state.settings.playSounds)
+            }
+            Section {
+                Toggle("登录时自动启动", isOn: $launchAtLogin).onChange(of: launchAtLogin) { _, on in
+                    guard on != (SMAppService.mainApp.status == .enabled) else { return }
+                    do { on ? try SMAppService.mainApp.register() : try SMAppService.mainApp.unregister() } catch {
+                        state.problem = "无法修改登录项：\(error.localizedDescription)"
+                        launchAtLogin = SMAppService.mainApp.status == .enabled
+                    }
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+struct ModelAction: View {
+    let state: AppState
+    let id: ModelID
+
+    var body: some View {
+        switch state.models.status[id] ?? .idle {
+        case .downloading(let p):
+            HStack {
+                ProgressView(value: p).frame(width: 110)
+                Text("\(Int(p * 100))%").monospacedDigit().foregroundStyle(.secondary)
+                Button("取消") { state.models.cancel(id) }
+            }
+        case .installing:
+            HStack { ProgressView().controlSize(.small); Text("正在安装…") }
+        case .failed(let why):
+            VStack(alignment: .trailing) {
+                Button("重试") { state.models.download(id) }
+                Text(why).font(.callout).foregroundStyle(.red).multilineTextAlignment(.trailing)
+            }
+        case .idle:
+            if state.models.isInstalled(id) {
+                Text("已安装").foregroundStyle(.secondary)
+            } else {
+                Button("下载（\(ModelCatalog.info(id).bytes / 1_000_000) MB）") { state.models.download(id) }
+            }
+        }
+    }
+}
+
+struct ModelTab: View {
+    @Bindable var state: AppState
+
+    var body: some View {
+        Form {
+            Section("识别模型") {
+                ForEach(ModelID.allCases, id: \.self) { id in
+                    let info = ModelCatalog.info(id)
+                    HStack {
+                        Button { state.settings.model = id } label: {
+                            HStack {
+                                Image(systemName: state.settings.model == id ? "largecircle.fill.circle" : "circle")
+                                    .foregroundStyle(state.settings.model == id ? Color.accentColor : Color.secondary)
+                                VStack(alignment: .leading) { Text(info.name); Note(info.detail) }
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        Spacer()
+                        ModelAction(state: state, id: id)
+                    }
+                }
+            }
+            Section { LabeledContent("状态", value: state.statusText) }
+            Section { Note("识别完全在本机进行。模型从 GitHub 下载，保存在“资源库/Application Support/OpenTypeless”。") }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+struct PolishTab: View {
+    @Bindable var state: AppState
+    @State private var key = ""
+    @State private var saved = false
+    @State private var testing = false
+    @State private var result: String?
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("用 AI 整理识别结果", isOn: $state.settings.polishEnabled)
+                Note("开启后，识别出的文字会发送到下面的接口，用来改正错字、处理改口、整理语句。录音不会上传。请求失败时直接输入原文。")
+            }
+            Section("效果") {
+                Picker("整理程度", selection: $state.settings.polishStyle) {
+                    Text("轻度：尽量保留原话").tag(PolishStyle.light)
+                    Text("标准：通顺简洁").tag(PolishStyle.tidy)
+                    Text("正式：书面语").tag(PolishStyle.formal)
+                }
+                Picker("翻译", selection: $state.settings.translateTo) {
+                    Text("不翻译").tag("")
+                    ForEach(["英文", "简体中文", "日文"], id: \.self) { Text("翻译成\($0)").tag($0) }
+                }
+                Toggle("把当前应用的名称告诉 AI，以便调整语气", isOn: $state.settings.sendAppName)
+            }
+            Section("接口") {
+                HStack {
+                    SecureField("API Key", text: $key, prompt: Text(saved ? "已保存，输入新的可替换" : "sk-…"))
+                    Button("保存") { save(key.trimmingCharacters(in: .whitespacesAndNewlines)) }.disabled(key.isEmpty)
+                    if saved { Button("删除") { save("") } }
+                }
+                TextField("地址", text: $state.settings.baseURL)
+                TextField("模型", text: $state.settings.llmModel)
+                HStack {
+                    Button("测试") { test() }.disabled(testing || !saved)
+                    if testing { ProgressView().controlSize(.small) }
+                    if let result { Text(result).font(.callout).textSelection(.enabled) }
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .onAppear { saved = APIKeyStore.read() != nil }
+    }
+
+    private func save(_ value: String) {
+        guard APIKeyStore.write(value) else {
+            state.problem = "API Key 没有保存到钥匙串"
+            return
+        }
+        key = ""
+        result = nil
+        saved = !value.isEmpty
+    }
+
+    private func test() {
+        testing = true
+        result = nil
+        Task {
+            let start = Date()
+            do {
+                let text = try await state.polisher().polish(PolishRequest(
+                    transcript: "嗯那个我们周三，不对，周四下午开会，然后你记得把文当带上", style: state.settings.polishStyle))
+                result = "\(text)（\(String(format: "%.1f", Date().timeIntervalSince(start))) 秒）"
+            } catch { result = "失败：\(error.localizedDescription)" }
+            testing = false
+        }
+    }
+}
+
+struct DictionaryTab: View {
+    @Bindable var state: AppState
+    @State private var text = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Note("每行一个常用词，例如人名、产品名、术语。总是听错的词可以写成“听到的 -> 想要的”，例如：迪普西克 -> DeepSeek")
+            TextEditor(text: $text)
+                .font(.body.monospaced())
+                .border(Color.secondary.opacity(0.3))
+                .onChange(of: text) { _, new in
+                    let parsed = PersonalDictionary(text: new)
+                    if parsed != state.settings.dictionary { state.settings.dictionary = parsed }
+                }
+            Note("\(state.settings.dictionary.terms.count) 个常用词，\(state.settings.dictionary.rules.count) 条替换规则，自动保存")
+        }
+        .padding()
+        .onAppear { text = state.settings.dictionary.text }
+    }
+}
+
+struct HistoryTab: View {
+    @Bindable var state: AppState
+    @State private var query = ""
+    @State private var confirmClear = false
+
+    private var shown: [HistoryEntry] {
+        query.isEmpty ? state.history.entries : state.history.entries.filter {
+            $0.text.localizedCaseInsensitiveContains(query) || $0.raw.localizedCaseInsensitiveContains(query)
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            HStack {
+                TextField("搜索", text: $query).textFieldStyle(.roundedBorder)
+                Toggle("保存历史", isOn: $state.settings.keepHistory)
+                Button("清空…") { confirmClear = true }.disabled(state.history.entries.isEmpty)
+            }
+            if shown.isEmpty {
+                ContentUnavailableView(query.isEmpty ? "还没有记录" : "没有匹配的记录", systemImage: "text.bubble")
+            } else {
+                List(shown) { entry in
+                    HStack(alignment: .top) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(entry.text).textSelection(.enabled)
+                            if entry.raw != entry.text { Note("原文：" + entry.raw) }
+                            Text("\(entry.date.formatted(date: .abbreviated, time: .shortened)) \(entry.app ?? "")")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button { TextInserter.copy(entry.text) } label: { Image(systemName: "doc.on.doc") }
+                            .help("复制")
+                        Button { state.deleteHistory(entry.id) } label: { Image(systemName: "trash") }
+                            .help("删除")
+                    }
+                    .buttonStyle(.borderless)
+                }
+            }
+            Note("只保存文字，不保存录音，\(state.settings.historyDays) 天后自动删除。")
+        }
+        .padding()
+        .confirmationDialog("清空全部历史记录？", isPresented: $confirmClear) {
+            Button("清空", role: .destructive) { state.clearHistory() }
+        } message: { Text("清空后无法恢复。") }
+    }
+}
