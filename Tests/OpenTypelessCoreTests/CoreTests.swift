@@ -185,6 +185,28 @@ import Testing
         #expect(Settings.load(from: url) == Settings())
         #expect(try String(contentsOf: url.appendingPathExtension("broken"), encoding: .utf8) == "garbage")
     }
+    @Test func promptVersions() throws {
+        var s = Settings()
+        #expect(s.promptChoice == .builtIn && s.promptText == Polisher.defaultRules)
+        s.savePrompt(as: "x")
+        #expect(s.savedPrompts.isEmpty)
+        s.promptText = "一"
+        #expect(s.promptChoice == .unsaved)
+        s.savePrompt(as: " 甲 ")
+        #expect(s.promptChoice == .saved("甲"))
+        s.promptText = "二"; s.savePrompt(as: "乙")
+        s.usePrompt(.builtIn)
+        #expect(s.polishRules == nil)
+        s.usePrompt(.saved("甲"))
+        #expect(s.promptText == "一")
+        s.promptText = "三"; s.savePrompt(as: "甲")
+        #expect(s.savedPrompts == [SavedPrompt(name: "甲", text: "三"), SavedPrompt(name: "乙", text: "二")])
+        #expect(try JSONDecoder().decode(Settings.self, from: JSONEncoder().encode(s)) == s)
+        s.deletePrompt("甲")
+        #expect(s.promptChoice == .unsaved && s.promptText == "三")
+        s.promptText = " "
+        #expect(s.promptChoice == .builtIn)
+    }
     @Test func vocabulary() {
         var s = Settings()
         s.dictionary.terms = ["Merge", "张三"]

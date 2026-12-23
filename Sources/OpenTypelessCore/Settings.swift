@@ -8,6 +8,17 @@ public enum ModelID: String, Codable, CaseIterable, Sendable {
     case senseVoice, qwen3, qwen3Large
 }
 
+/// A prompt the user saved under a name.
+public struct SavedPrompt: Codable, Equatable, Sendable {
+    public var name: String
+    public var text: String
+    public init(name: String, text: String) { self.name = name; self.text = text }
+}
+
+public enum PromptChoice: Hashable, Sendable {
+    case builtIn, saved(String), unsaved
+}
+
 public struct Settings: Codable, Equatable, Sendable {
     public var trigger: TriggerKey = .fn
     public var model: ModelID = .qwen3
@@ -18,6 +29,7 @@ public struct Settings: Codable, Equatable, Sendable {
     public var polishStyle: PolishStyle = .tidy
     /// The user's own prompt. nil follows the built-in one, so that updates still improve it.
     public var polishRules: String? = nil
+    public var savedPrompts: [SavedPrompt] = []
     public var baseURL = "https://api.deepseek.com"
     public var llmModel = "deepseek-flash"
     public var sendAppName = false
@@ -51,6 +63,38 @@ public struct Settings: Codable, Equatable, Sendable {
             .filter { seen.insert($0.lowercased()).inserted }
     }
 
+    /// The text being used; setting the built-in text goes back to following it.
+    public var promptText: String {
+        get { polishRules ?? Polisher.defaultRules }
+        set { polishRules = newValue == Polisher.defaultRules ? nil : newValue }
+    }
+
+    public var promptChoice: PromptChoice {
+        guard let text = polishRules, !text.allSatisfy(\.isWhitespace) else { return .builtIn }
+        return savedPrompts.first { $0.text == text }.map { .saved($0.name) } ?? .unsaved
+    }
+
+    public mutating func usePrompt(_ choice: PromptChoice) {
+        switch choice {
+        case .builtIn: polishRules = nil
+        case .saved(let name): if let p = savedPrompts.first(where: { $0.name == name }) { polishRules = p.text }
+        case .unsaved: break
+        }
+    }
+
+    /// Saves the text being used. An existing version with the same name is replaced.
+    public mutating func savePrompt(as name: String) {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, promptChoice != .builtIn, let text = polishRules else { return }
+        if let i = savedPrompts.firstIndex(where: { $0.name == name }) { savedPrompts[i].text = text }
+        else { savedPrompts.append(SavedPrompt(name: name, text: text)) }
+    }
+
+    /// The text stays in use, as unsaved changes, so nothing is lost by mistake.
+    public mutating func deletePrompt(_ name: String) {
+        savedPrompts.removeAll { $0.name == name }
+    }
+
     public static let learnedLimit = 50
 
     public mutating func learn(_ found: [LearnedTerm]) {
@@ -77,6 +121,7 @@ public struct Settings: Codable, Equatable, Sendable {
         read(.polishEnabled, &polishEnabled)
         read(.polishStyle, &polishStyle); read(.baseURL, &baseURL); read(.llmModel, &llmModel)
         polishRules = try? c.decodeIfPresent(String.self, forKey: .polishRules)
+        read(.savedPrompts, &savedPrompts)
         read(.sendAppName, &sendAppName); read(.translateTo, &translateTo)
         read(.playSounds, &playSounds); read(.keepHistory, &keepHistory)
         read(.historyDays, &historyDays); read(.dictionary, &dictionary)

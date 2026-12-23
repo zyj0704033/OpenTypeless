@@ -191,11 +191,6 @@ struct PolishTab: View {
     @State private var result: String?
     @State private var sample = "嗯那个我们周三，不对，周四下午开会，然后你记得把文当带上"
 
-    private var rules: Binding<String> {
-        Binding(get: { state.settings.polishRules ?? Polisher.defaultRules },
-                set: { state.settings.polishRules = $0 == Polisher.defaultRules ? nil : $0 })
-    }
-
     var body: some View {
         Form {
             Section {
@@ -231,16 +226,7 @@ struct PolishTab: View {
                     if let result { Text(result).font(.callout).textSelection(.enabled) }
                 }
             }
-            Section("提示词") {
-                TextEditor(text: rules).font(.callout).frame(height: 230)
-                HStack {
-                    Note(state.settings.polishRules == nil ? "正在使用内置提示词，会随版本更新。"
-                         : "正在使用你修改过的提示词，版本更新不会改动它。清空等于用内置的。")
-                    Spacer()
-                    Button("恢复内置") { state.settings.polishRules = nil }.disabled(state.settings.polishRules == nil)
-                }
-                Note("改完下一次听写就生效。整理程度、翻译和常用词会自动接在后面，不用写进来。")
-            }
+            PromptSection(state: state)
         }
         .formStyle(.grouped)
         .onAppear { saved = APIKeyStore.read() != nil }
@@ -270,6 +256,79 @@ struct PolishTab: View {
             } catch { result = "失败：\(error.localizedDescription)" }
             testing = false
         }
+    }
+}
+
+/// Folded by default: most people never need it.
+struct PromptSection: View {
+    @Bindable var state: AppState
+    @State var expanded = false
+    @State private var pending: PromptChoice?
+    @State private var naming = false
+    @State private var name = ""
+    /// The version being edited, offered as the name when saving.
+    @State private var base: String?
+
+    private var choice: PromptChoice { state.settings.promptChoice }
+
+    private func label(_ c: PromptChoice) -> String {
+        switch c {
+        case .builtIn: "内置"
+        case .saved(let name): name
+        case .unsaved: "有未保存的修改"
+        }
+    }
+
+    private func use(_ c: PromptChoice) {
+        state.settings.usePrompt(c)
+        if case .saved(let name) = c { base = name } else { base = nil }
+    }
+
+    private var selection: Binding<PromptChoice> {
+        Binding(get: { choice }, set: { new in
+            guard new != choice else { return }
+            if choice == .unsaved { pending = new } else { use(new) }
+        })
+    }
+
+    var body: some View {
+        Section {
+            DisclosureGroup(isExpanded: $expanded) {
+                Picker("版本", selection: selection) {
+                    Text("内置").tag(PromptChoice.builtIn)
+                    ForEach(state.settings.savedPrompts, id: \.name) { Text($0.name).tag(PromptChoice.saved($0.name)) }
+                    if choice == .unsaved { Text(label(.unsaved)).tag(PromptChoice.unsaved) }
+                }
+                TextEditor(text: $state.settings.promptText).font(.callout).frame(height: 260)
+                HStack {
+                    Button("保存版本…") {
+                        name = base ?? "我的版本 \(state.settings.savedPrompts.count + 1)"
+                        naming = true
+                    }.disabled(choice != .unsaved)
+                    if case .saved(let current) = choice {
+                        Button("删除这个版本") { base = nil; state.settings.deletePrompt(current) }
+                    }
+                    Spacer()
+                    Button("恢复内置") { selection.wrappedValue = .builtIn }.disabled(state.settings.polishRules == nil)
+                }
+                Note("改完下一次听写就生效，可以先在上面“试一试”。内置版本会随应用更新，你保存的版本不会被改动。整理程度、翻译和常用词会自动接在后面，不用写进来。")
+            } label: {
+                LabeledContent("提示词", value: label(choice))
+            }
+        }
+        .onAppear { if case .saved(let name) = choice { base = name } }
+        .alert("保存提示词版本", isPresented: $naming) {
+            TextField("名称", text: $name)
+            Button("保存") {
+                state.settings.savePrompt(as: name)
+                if case .saved(let name) = choice { base = name }
+            }.disabled(name.allSatisfy(\.isWhitespace))
+            Button("取消", role: .cancel) {}
+        } message: { Text("和已有版本同名时，会替换那个版本。") }
+        .confirmationDialog("当前的修改还没有保存", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
+                            presenting: pending) { new in
+            Button("放弃修改并切换", role: .destructive) { use(new) }
+        } message: { _ in Text("切换后，这些修改无法找回。") }
     }
 }
 
