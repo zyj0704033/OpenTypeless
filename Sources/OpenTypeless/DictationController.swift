@@ -143,7 +143,7 @@ final class DictationController {
             // Very short phrases gain nothing from a network round trip.
             if settings.polishEnabled, translate != nil || cleaned.count > 5 {
                 let request = PolishRequest(
-                    transcript: cleaned, style: settings.polishStyle, vocabulary: settings.vocabulary,
+                    transcript: cleaned, style: settings.polishStyle, vocabulary: settings.promptVocabulary,
                     appName: settings.sendAppName ? target?.localizedName : nil, translateTo: translate,
                     rules: settings.polishRules)
                 do {

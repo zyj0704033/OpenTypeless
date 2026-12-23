@@ -95,6 +95,13 @@ public struct Settings: Codable, Equatable, Sendable {
         savedPrompts.removeAll { $0.name == name }
     }
 
+    /// The same words for the prompt, with the newest last: a new word then leaves the text before it unchanged,
+    /// and DeepSeek's cache still applies to it.
+    public var promptVocabulary: [String] {
+        let new = Set(learned.map(\.term)), all = vocabulary
+        return all.filter { !new.contains($0) } + all.filter(new.contains).reversed()
+    }
+
     public static let learnedLimit = 50
 
     public mutating func learn(_ found: [LearnedTerm]) {

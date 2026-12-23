@@ -14,6 +14,8 @@ enum Previews {
         state.settings.learned = [LearnedTerm(term: "merge", heard: "帽子"), LearnedTerm(term: "张小凡")]
         for e in Showcase.history { state.record(e) }
 
+        state.countUsage(TokenUsage(cached: 412_000, uncached: 88_000, output: 41_000), cost: 0.31)
+
         var ok = true
         for (i, name) in ["general", "models", "polish", "dictionary", "history"].enumerated() {
             ok = snapshot(SettingsView(state: state, tab: i), NSSize(width: 640, height: 560),

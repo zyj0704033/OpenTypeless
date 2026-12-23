@@ -24,6 +24,7 @@ final class AppState {
         }
     }
     private(set) var history: History
+    private(set) var usage: UsageLog
     var phase: Phase = .idle { didSet { onPhaseChange?() } }
     var engine: Engine = .missing
     var micGranted = false
@@ -42,6 +43,7 @@ final class AppState {
         settingsURL = folder.appendingPathComponent("settings.json")
         settings = Settings.load(from: settingsURL)
         history = History(url: folder.appendingPathComponent("history.json"))
+        usage = UsageLog(url: folder.appendingPathComponent("usage.json"))
         models = ModelStore(folder: folder.appendingPathComponent("Models"))
         models.onInstalled = { [weak self] id in
             if self?.settings.model == id { self?.scheduleEngineReload(delay: 0) }
@@ -137,7 +139,7 @@ final class AppState {
         save { try history.add(entry, keepDays: settings.historyDays) }
         let since = settings.lastTermSearch ?? .distantPast
         if settings.learnTerms, settings.polishEnabled, history.entries.prefix(20).filter({ $0.date > since }).count >= 20 {
-            Task { _ = try? await findTerms() }
+            Task { _ = try? await findTerms(since: since) }
         }
     }
     func deleteHistory(_ id: UUID) { save { try history.remove(id) } }
@@ -147,13 +149,13 @@ final class AppState {
     }
 
     /// Looks through recent history for names and jargon. They take effect at once. Returns how many are new.
-    func findTerms() async throws -> Int {
+    func findTerms(since: Date = .distantPast) async throws -> Int {
         guard !findingTerms else { return 0 }
         findingTerms = true
         defer { findingTerms = false }
         settings.lastTermSearch = Date()
         let known = settings.vocabulary + settings.blockedTerms
-        let found = try await polisher(timeout: 40).findTerms(in: history.entries, exclude: known)
+        let found = try await polisher(timeout: 40).findTerms(in: history.entries, since: since, exclude: known)
         // Something may have been removed by hand while the request was running.
         let blocked = Set(settings.blockedTerms)
         let fresh = found.filter { !blocked.contains($0.term) }
@@ -161,8 +163,19 @@ final class AppState {
         return fresh.count
     }
 
+    func countUsage(_ tokens: TokenUsage, cost: Double) {
+        // Only an estimate for display: not worth interrupting the user if it cannot be saved.
+        try? usage.add(tokens, cost: cost)
+    }
+
     func polisher(timeout: TimeInterval = 12) -> Polisher {
-        Polisher(baseURL: settings.baseURL, model: settings.llmModel, apiKey: APIKeyStore.read() ?? "", timeout: timeout)
+        let url = settings.baseURL, model = settings.llmModel
+        var p = Polisher(baseURL: url, model: model, apiKey: APIKeyStore.read() ?? "", timeout: timeout)
+        p.onUsage = { [weak self] tokens in
+            guard let cost = DeepSeekPrice.cost(tokens, baseURL: url, model: model, at: Date()) else { return }
+            Task { @MainActor in self?.countUsage(tokens, cost: cost) }
+        }
+        return p
     }
 }
 

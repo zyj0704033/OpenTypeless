@@ -63,6 +63,8 @@ public struct Polisher: Sendable {
     public var model: String
     public var apiKey: String
     public var timeout: TimeInterval
+    /// Called with the tokens of each answered request, including answers that turn out to be unusable.
+    public var onUsage: (@Sendable (TokenUsage) -> Void)?
 
     public init(baseURL: String, model: String, apiKey: String, timeout: TimeInterval = 12) {
         self.baseURL = baseURL
@@ -84,6 +86,7 @@ public struct Polisher: Sendable {
         6. 不增加、不遗漏信息，不改变人称和立场。
         """
 
+    /// From what never changes to what always does, because DeepSeek charges far less for a beginning it has seen before.
     static func systemPrompt(for r: PolishRequest) -> String {
         let own = r.rules?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         var lines = [
@@ -192,6 +195,7 @@ public struct Polisher: Sendable {
             defer { group.cancelAll() }
             return try await group.next()!
         }
+        if let usage = TokenUsage(reply: data) { onUsage?(usage) }
         return ((response as? HTTPURLResponse)?.statusCode ?? 0, data)
     }
 }

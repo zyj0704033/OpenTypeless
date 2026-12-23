@@ -217,6 +217,7 @@ struct PolishTab: View {
                 }
                 TextField("地址", text: $state.settings.baseURL)
                 TextField("模型", text: $state.settings.llmModel)
+                UsageRow(usage: state.usage)
             }
             Section("试一试") {
                 TextField("原话", text: $sample, axis: .vertical)
@@ -249,13 +250,32 @@ struct PolishTab: View {
             let start = Date()
             do {
                 let text = try await state.polisher().polish(PolishRequest(
-                    transcript: sample, style: state.settings.polishStyle, vocabulary: state.settings.vocabulary,
+                    transcript: sample, style: state.settings.polishStyle, vocabulary: state.settings.promptVocabulary,
                     translateTo: state.settings.translateTo.isEmpty ? nil : state.settings.translateTo,
                     rules: state.settings.polishRules))
                 result = "\(text)（\(String(format: "%.1f", Date().timeIntervalSince(start))) 秒）"
             } catch { result = "失败：\(error.localizedDescription)" }
             testing = false
         }
+    }
+}
+
+struct UsageRow: View {
+    let usage: UsageLog
+
+    private func yuan(_ v: Double) -> String { String(format: v < 1 ? "¥%.3f" : "¥%.2f", v) }
+
+    var body: some View {
+        let month = usage.month(), today = usage.day()
+        LabeledContent("本月花费（估算）") {
+            HStack {
+                Text(yuan(month.cost))
+                Link("官方账单", destination: URL(string: "https://platform.deepseek.com/usage")!)
+            }
+        }
+        Note("今天 \(yuan(today.cost)) · 本月 \(month.requests) 次请求"
+             + (month.cacheRate.map { String(format: " · 缓存命中 %.0f%%", $0 * 100) } ?? "")
+             + "。只统计本应用使用 deepseek-flash 的花费，按 2026 年 12 月的价格计算，以官方账单为准。")
     }
 }
 

@@ -148,6 +148,48 @@ import Testing
     }
 }
 
+@Suite struct UsageTests {
+    func date(_ s: String) -> Date { try! Date(s, strategy: .iso8601) }
+
+    @Test func tokens() {
+        let deepseek = #"{"usage":{"prompt_tokens":600,"completion_tokens":40,"prompt_cache_hit_tokens":512,"prompt_cache_miss_tokens":88}}"#
+        #expect(TokenUsage(reply: Data(deepseek.utf8)) == TokenUsage(cached: 512, uncached: 88, output: 40))
+        let other = #"{"usage":{"prompt_tokens":600,"completion_tokens":40}}"#
+        #expect(TokenUsage(reply: Data(other.utf8)) == TokenUsage(uncached: 600, output: 40))
+        #expect(TokenUsage(reply: Data(#"{"error":{}}"#.utf8)) == nil)
+    }
+    @Test func price() throws {
+        let u = TokenUsage(cached: 1_000_000, uncached: 1_000_000, output: 1_000_000), url = "https://api.deepseek.com"
+        func cost(_ s: String) -> Double? { DeepSeekPrice.cost(u, baseURL: url, model: "deepseek-flash", at: date(s)) }
+        #expect(abs(cost("2026-12-23T12:30:00+08:00")! - 5.02) < 1e-9)
+        #expect(abs(cost("2026-12-23T09:00:00+08:00")! - 10.04) < 1e-9)
+        #expect(abs(cost("2026-12-23T18:00:00+08:00")! - 5.02) < 1e-9)
+        #expect(abs(cost("2026-12-26T10:00:00+08:00")! - 5.02) < 1e-9)  // Saturday
+        #expect(DeepSeekPrice.cost(u, baseURL: "https://example.com", model: "deepseek-flash", at: Date()) == nil)
+        #expect(DeepSeekPrice.cost(u, baseURL: url, model: "other", at: Date()) == nil)
+    }
+    @Test func log() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+        var log = UsageLog(url: url)
+        let a = date("2026-12-23T04:00:00Z"), b = date("2026-12-20T04:00:00Z"), old = date("2026-11-20T04:00:00Z")
+        for d in [a, a, b, old] { try log.add(TokenUsage(cached: 75, uncached: 25, output: 1), cost: 0.5, at: d) }
+        log = UsageLog(url: url)
+        #expect(log.day(a).requests == 2 && log.month(a).requests == 3 && log.month(a).cost == 1.5)
+        #expect(log.month(a).cacheRate == 0.75 && log.day(date("2025-01-01T04:00:00Z")).cacheRate == nil)
+    }
+    @Test func newWordsKeepTheCachedBeginning() {
+        var s = Settings()
+        s.dictionary.terms = ["张三"]
+        s.learn([LearnedTerm(term: "甲")])
+        func prompt() -> String { Polisher.systemPrompt(for: .init(transcript: "x", style: .tidy, vocabulary: s.promptVocabulary)) }
+        let before = prompt()
+        s.learn([LearnedTerm(term: "乙")])
+        #expect(prompt() == before + "、乙")
+        #expect(Set(s.promptVocabulary) == Set(s.vocabulary))
+    }
+}
+
 @Suite struct TermFinderTests {
     let entries = [("把 PR 帽子一下", "把 PR merge 一下"), ("张小凡说可以", "张小凡说可以。"), ("问问张小凡", "问问张小凡。"), ("用了一次 Foo", "用了一次 Foo。")]
         .map { HistoryEntry(raw: $0.0, text: $0.1, app: nil, seconds: 1) }

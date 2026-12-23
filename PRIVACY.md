@@ -8,7 +8,7 @@ OpenTypeless 没有服务器，也没有账号、统计或遥测。它只在下�
 | --- | --- | --- |
 | 下载语音模型 | GitHub 或 Hugging Face（连不上时用镜像站 hf-mirror.com） | 普通的下载请求 |
 | 开启“AI 润色”并填写 API Key 后，每次听写（很短的句子除外） | 你设置的接口，默认是 DeepSeek | 这次识别出的文字和你的常用词 |
-| 同时开启“自动学习常用词”（默认开启），约每听写 20 次 | 同上 | 最近最多 80 条历史记录的文字 |
+| 同时开启“自动学习常用词”（默认开启），约每听写 20 次 | 同上 | 上次学习之后新增的历史文字（约 20 条）；手动点“现在学习”时最多 80 条 |
 | 开启“把当前应用的名称告诉 AI”（默认关闭） | 同上 | 当前应用的名称，例如“微信” |
 
 **录音**只在内存里处理，不保存，也不上传。
@@ -34,7 +34,7 @@ OpenTypeless has no server, no account, no analytics and no telemetry. It uses t
 | --- | --- | --- |
 | Downloading a speech model | GitHub or Hugging Face (or the mirror hf-mirror.com if unreachable) | An ordinary download request |
 | Each dictation, except very short ones, if AI polishing is on and an API key is set | The API you configured, DeepSeek by default | The recognized text and your dictionary words |
-| About every 20 dictations, if learning words is also on (default) | Same | The text of up to 80 recent history entries |
+| About every 20 dictations, if learning words is also on (default) | Same | The text of history entries added since the last time (about 20); up to 80 if you press the learn button |
 | If "tell the AI the current app" is on (off by default) | Same | The name of the current app |
 
 **Audio** is processed in memory, and is never saved or uploaded. **History** is text only, stays on your Mac in

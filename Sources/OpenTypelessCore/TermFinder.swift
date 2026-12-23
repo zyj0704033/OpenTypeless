@@ -21,7 +21,7 @@ public enum TermFinder {
     static func prompt(for entries: [HistoryEntry]) -> String {
         var lines: [String] = [], size = 0
         for e in entries.prefix(80) {
-            let line = "识别：\(e.raw.prefix(300))\n输出：\(e.text.prefix(300))"
+            let line = e.raw == e.text ? "识别和输出：\(e.raw.prefix(300))" : "识别：\(e.raw.prefix(300))\n输出：\(e.text.prefix(300))"
             size += line.count
             if size > 12_000 { break }
             lines.append(line)
@@ -54,9 +54,11 @@ public enum TermFinder {
 }
 
 extension Polisher {
-    public func findTerms(in entries: [HistoryEntry], exclude: [String]) async throws -> [LearnedTerm] {
-        guard !entries.isEmpty else { return [] }
-        let request = try chatRequest(system: TermFinder.system, user: TermFinder.prompt(for: entries), maxTokens: 1500)
+    /// Sends only the entries after `since`; older ones have been looked at before, and still count as uses of a word.
+    public func findTerms(in entries: [HistoryEntry], since: Date = .distantPast, exclude: [String]) async throws -> [LearnedTerm] {
+        let new = entries.filter { $0.date > since }
+        guard !new.isEmpty else { return [] }
+        let request = try chatRequest(system: TermFinder.system, user: TermFinder.prompt(for: new), maxTokens: 1500)
         let reply = try await Self.content(send(request))
         return TermFinder.parse(reply, entries: Array(entries.prefix(80)), exclude: exclude)
     }
