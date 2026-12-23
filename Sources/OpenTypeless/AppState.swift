@@ -18,7 +18,7 @@ final class AppState {
             guard settings != oldValue else { return }
             do { try settings.save(to: settingsURL) } catch { problem = "设置没有保存：\(error.localizedDescription)" }
             if settings.model != oldValue.model
-                || (settings.model == .qwen3 && settings.dictionary.vocabulary != oldValue.dictionary.vocabulary) {
+                || (settings.model == .qwen3 && settings.vocabulary != oldValue.vocabulary) {
                 scheduleEngineReload()
             }
         }
@@ -114,7 +114,7 @@ final class AppState {
             if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
             if Task.isCancelled { return }
             if recognizer?.model != id { recognizer = nil; engine = .loading }
-            let folder = models.folder(id), words = settings.dictionary.vocabulary
+            let folder = models.folder(id), words = settings.vocabulary
             let result = await Task.detached(priority: .userInitiated) {
                 Result { try Recognizer(model: id, directory: folder, vocabulary: words) }
             }.value

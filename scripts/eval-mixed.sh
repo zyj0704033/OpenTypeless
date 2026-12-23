@@ -3,7 +3,7 @@
 #   scripts/eval-mixed.sh <qwen-model-dir> <sensevoice-model-dir>
 set -euo pipefail
 cd "$(dirname "$0")/.."
-terms='PR,merge,commit,push,pull,branch,review,rebase,deploy,staging,release,bug,debug,API,token,prompt,agent,frontend,backend,server,Docker,Kubernetes,Python,GitHub,issue,feature,demo,deadline,meeting,OK'
+terms='PR,merge,commit,push,pull,branch,review,rebase,deploy,staging,release,bug,debug,API,token,prompt,agent,frontend,backend,server,Docker,Python,GitHub,issue,feature,demo,deadline,DeepSeek,Qwen,千问,ASR,Claude'
 out=eval; mkdir -p $out
 i=0
 while IFS= read -r line; do
@@ -21,6 +21,9 @@ done <<'T'
 frontend 和 backend 的 deadline 都是周五
 外面太冷了，出门记得戴帽子
 这个皮鞋穿着不舒服，我想换一双
+我用的是千问三 ASR
+这个概率大概是千分之三
+把音量调低一下
 他不是个好人，你要小心
 明天早上我们去爬山，记得带水
 T

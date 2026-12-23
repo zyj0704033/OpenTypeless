@@ -25,6 +25,22 @@ public struct Settings: Codable, Equatable, Sendable {
     public var keepHistory = true
     public var historyDays = 30
     public var dictionary = PersonalDictionary()
+    /// Hint common software terms, which are otherwise often heard as similar Chinese words.
+    public var techTerms = true
+
+    public static let builtInTerms = [
+        "PR", "merge", "commit", "push", "pull", "branch", "review", "rebase", "deploy", "staging", "release",
+        "bug", "debug", "API", "token", "prompt", "agent", "frontend", "backend", "server", "Docker", "Python",
+        "GitHub", "issue", "feature", "demo", "deadline", "DeepSeek", "Qwen", "千问", "ASR", "Claude",
+    ]
+
+    /// The user's own words come first, because the recognizer only takes a limited number.
+    public var vocabulary: [String] {
+        let own = dictionary.vocabulary
+        guard techTerms else { return own }
+        let known = Set(own.map { $0.lowercased() })
+        return own + Self.builtInTerms.filter { !known.contains($0.lowercased()) }
+    }
 
     public init() {}
 
@@ -43,6 +59,7 @@ public struct Settings: Codable, Equatable, Sendable {
         read(.sendAppName, &sendAppName); read(.translateTo, &translateTo)
         read(.playSounds, &playSounds); read(.keepHistory, &keepHistory)
         read(.historyDays, &historyDays); read(.dictionary, &dictionary)
+        read(.techTerms, &techTerms)
     }
 
     public static func load(from url: URL) -> Settings {

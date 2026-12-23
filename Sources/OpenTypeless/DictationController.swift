@@ -139,7 +139,7 @@ final class DictationController {
             // Very short phrases gain nothing from a network round trip.
             if settings.polishEnabled, translate != nil || cleaned.count > 5 {
                 let request = PolishRequest(
-                    transcript: cleaned, style: settings.polishStyle, vocabulary: settings.dictionary.vocabulary,
+                    transcript: cleaned, style: settings.polishStyle, vocabulary: settings.vocabulary,
                     appName: settings.sendAppName ? target?.localizedName : nil, translateTo: translate)
                 do {
                     let timeout = min(40, 10 + Double(cleaned.count) / 60)

@@ -157,6 +157,15 @@ import Testing
         #expect(Settings.load(from: url) == Settings())
         #expect(try String(contentsOf: url.appendingPathExtension("broken"), encoding: .utf8) == "garbage")
     }
+    @Test func vocabulary() {
+        var s = Settings()
+        s.dictionary.terms = ["Merge", "张三"]
+        #expect(s.vocabulary.prefix(2) == ["Merge", "张三"])
+        #expect(!s.vocabulary.contains("merge") && s.vocabulary.contains("PR"))
+        #expect(s.vocabulary.count <= 60)
+        s.techTerms = false
+        #expect(s.vocabulary == ["Merge", "张三"])
+    }
     @Test func history() throws {
         defer { try? FileManager.default.removeItem(at: dir) }
         let url = dir.appendingPathComponent("h.json")

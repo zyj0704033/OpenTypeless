@@ -262,6 +262,7 @@ struct DictionaryTab: View {
                     let parsed = PersonalDictionary(text: new)
                     if parsed != state.settings.dictionary { state.settings.dictionary = parsed }
                 }
+            Toggle("同时使用内置的编程常用词（PR、merge、deploy 等）", isOn: $state.settings.techTerms)
             Note("\(state.settings.dictionary.terms.count) 个常用词，\(state.settings.dictionary.rules.count) 条替换规则，自动保存")
         }
         .padding()
