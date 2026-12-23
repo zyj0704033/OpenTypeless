@@ -4,7 +4,8 @@ Mac 上的语音输入工具：按住 Fn 说话，松开后整理好的文字出
 
 - 语音识别在本机完成，录音不上传、不保存。
 - 可选用 DeepSeek 整理文字：去口头禅、处理改口、改错字、补标点、翻译。只发送识别出的文字。
-- 支持个人词典、替换规则和本地历史记录。
+- 三种识别模型可选：SenseVoice、Qwen3-ASR 0.6B、Qwen3-ASR 1.7B（用 GPU）。
+- 支持个人词典、替换规则和本地历史记录，并能从历史里找出常用词建议加入词典。
 
 ## 安装
 
@@ -34,14 +35,14 @@ Mac 上的语音输入工具：按住 Fn 说话，松开后整理好的文字出
 ## 开发
 
 - `Sources/OpenTypelessCore`：与平台无关的逻辑，可在 Linux 上测试
-- `Sources/SpeechEngine`：[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 封装
+- `Sources/SpeechEngine`：[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 和 [llama.cpp](https://github.com/ggml-org/llama.cpp) 封装
 - `Sources/OpenTypeless`：Mac 应用
 - `Sources/otcli`：用 WAV 文件跑完整流程的命令行工具
 
 ```bash
-scripts/fetch-sherpa.sh && swift test   # 测试
+scripts/fetch-sherpa.sh && scripts/fetch-llama.sh && swift test   # 测试
 scripts/build-app.sh                    # 打包到 dist/
 ```
 
-Linux 上需要用 `SHERPA_LIB` 指向 sherpa-onnx 的 Linux 动态库目录。
+Linux 上需要用 `SHERPA_LIB`、`LLAMA_LIB` 指向两个引擎的 Linux 动态库目录。
 推送 `v*` 标签会在 GitHub 上编译并发布。

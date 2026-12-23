@@ -7,6 +7,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 version=${VERSION:-0.0.0}
 scripts/fetch-sherpa.sh
+scripts/fetch-llama.sh
 swift build -c release --product OpenTypeless
 bin=$(swift build -c release --show-bin-path)/OpenTypeless
 
@@ -14,6 +15,9 @@ app=dist/OpenTypeless.app
 rm -rf dist
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$bin" "$app/Contents/MacOS/"
+mkdir -p "$app/Contents/Frameworks"
+# Only the names the loader asks for (libX.1.dylib), as real files.
+for lib in vendor/llama/lib/*.1.dylib; do cp -L "$lib" "$app/Contents/Frameworks/"; done
 "$bin" --render-icon dist/AppIcon.iconset
 iconutil -c icns dist/AppIcon.iconset -o "$app/Contents/Resources/AppIcon.icns"
 rm -rf dist/AppIcon.iconset
@@ -36,6 +40,7 @@ cat > "$app/Contents/Info.plist" <<P
 </dict></plist>
 P
 plutil -lint "$app/Contents/Info.plist"
+codesign --force --sign "${SIGN_IDENTITY:--}" "$app"/Contents/Frameworks/*.dylib
 codesign --force --sign "${SIGN_IDENTITY:--}" "$app"
 codesign --verify --strict --verbose=2 "$app"
 codesign -d -r- "$app"

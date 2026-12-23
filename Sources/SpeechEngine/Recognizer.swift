@@ -6,8 +6,8 @@ public struct SpeechEngineError: Error, LocalizedError {
     public var errorDescription: String?
 }
 
-/// Local speech recognition. An actor, so only one decode runs at a time and never on the main thread.
-public actor Recognizer {
+/// SenseVoice and the small Qwen3-ASR through sherpa-onnx. An actor, so only one decode runs at a time and never on the main thread.
+public actor Recognizer: SpeechRecognizer {
     // Only touched inside the actor and in deinit.
     private nonisolated(unsafe) let handle: OpaquePointer
     public nonisolated let model: ModelID
@@ -15,13 +15,6 @@ public actor Recognizer {
     /// `vocabulary` is passed to models that accept hint words (Qwen3-ASR).
     public init(model: ModelID, directory: URL, vocabulary: [String] = [], threads: Int = Recognizer.defaultThreads) throws {
         self.model = model
-        let missing = ModelCatalog.info(model).requiredFiles.filter {
-            !FileManager.default.fileExists(atPath: directory.appendingPathComponent($0).path)
-        }
-        guard missing.isEmpty else {
-            throw SpeechEngineError(errorDescription: "模型文件不完整，缺少 \(missing.joined(separator: "、"))")
-        }
-
         var owned: [UnsafeMutablePointer<CChar>] = []
         defer { owned.forEach { free($0) } }
         func c(_ s: String) -> UnsafePointer<CChar> {
@@ -55,6 +48,8 @@ public actor Recognizer {
             config.model_config.qwen3_asr.top_p = 0.8
             config.model_config.qwen3_asr.seed = 42
             config.model_config.qwen3_asr.hotwords = c(vocabulary.prefix(60).joined(separator: ","))
+        case .qwen3Large:
+            throw SpeechEngineError(errorDescription: "这个模型不能用 sherpa-onnx 运行")
         }
         guard let h = SherpaOnnxCreateOfflineRecognizer(&config) else {
             throw SpeechEngineError(errorDescription: "语音模型加载失败")
@@ -73,7 +68,9 @@ public actor Recognizer {
 
     deinit { SherpaOnnxDestroyOfflineRecognizer(handle) }
 
-    /// Expects 16 kHz mono samples.
+    /// The words are fixed when the model is loaded.
+    public func updateVocabulary(_ words: [String]) -> Bool { model == .senseVoice }
+
     public func transcribe(_ samples: [Float]) -> String {
         guard AudioLevel.hasSpeech(samples), let stream = SherpaOnnxCreateOfflineStream(handle) else { return "" }
         defer { SherpaOnnxDestroyOfflineStream(stream) }

@@ -93,6 +93,11 @@ public struct Polisher: Sendable {
     }
 
     func urlRequest(for r: PolishRequest) throws -> URLRequest {
+        try chatRequest(system: Self.systemPrompt(for: r), user: "<transcript>\n\(r.transcript)\n</transcript>",
+                        maxTokens: max(512, r.transcript.utf8.count * 2))
+    }
+
+    func chatRequest(system: String, user: String, maxTokens: Int) throws -> URLRequest {
         guard !apiKey.isEmpty else { throw PolishError.missingKey }
         let base = baseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/ \n"))
         guard let url = URL(string: base + "/chat/completions"), url.host != nil,
@@ -106,10 +111,10 @@ public struct Polisher: Sendable {
             "model": model,
             "stream": false,
             "temperature": 0.2,
-            "max_tokens": max(512, r.transcript.utf8.count * 2),
+            "max_tokens": maxTokens,
             "messages": [
-                ["role": "system", "content": Self.systemPrompt(for: r)],
-                ["role": "user", "content": "<transcript>\n\(r.transcript)\n</transcript>"],
+                ["role": "system", "content": system],
+                ["role": "user", "content": user],
             ],
         ]
         // Reasoning is on by default for this model and would add seconds of delay.
@@ -119,6 +124,16 @@ public struct Polisher: Sendable {
     }
 
     static func parse(status: Int, data: Data, request r: PolishRequest) throws -> String {
+        let text = try content((status, data))
+        // A cleanup never makes text much longer; if it did, the model answered instead.
+        if r.translateTo == nil, text.count > r.transcript.count * 2 + 40 {
+            throw PolishError.unusable("内容比原文长太多")
+        }
+        return text
+    }
+
+    static func content(_ reply: (status: Int, data: Data)) throws -> String {
+        let (status, data) = reply
         struct Reply: Decodable {
             struct Choice: Decodable {
                 struct Message: Decodable { var content: String? }
@@ -148,15 +163,15 @@ public struct Polisher: Sendable {
             .replacingOccurrences(of: "</transcript>", with: "")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { throw PolishError.unusable("内容为空") }
-        // A cleanup never makes text much longer; if it did, the model answered instead.
-        if r.translateTo == nil, text.count > r.transcript.count * 2 + 40 {
-            throw PolishError.unusable("内容比原文长太多")
-        }
         return text
     }
 
     public func polish(_ r: PolishRequest) async throws -> String {
-        let request = try urlRequest(for: r)
+        let (status, data) = try await send(urlRequest(for: r))
+        return try Self.parse(status: status, data: data, request: r)
+    }
+
+    func send(_ request: URLRequest) async throws -> (status: Int, data: Data) {
         // URLRequest's own timeout restarts whenever bytes arrive, and a busy server may send
         // keep-alive blank lines for minutes. The user is waiting, so enforce a real deadline.
         let (data, response) = try await withThrowingTaskGroup(of: (Data, URLResponse).self) { group in
@@ -168,6 +183,6 @@ public struct Polisher: Sendable {
             defer { group.cancelAll() }
             return try await group.next()!
         }
-        return try Self.parse(status: (response as? HTTPURLResponse)?.statusCode ?? 0, data: data, request: r)
+        return ((response as? HTTPURLResponse)?.statusCode ?? 0, data)
     }
 }

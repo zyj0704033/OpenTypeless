@@ -1,10 +1,11 @@
 #!/bin/bash
 # Measures mixed Chinese/English recognition on synthetic speech, with and without term hints. Mac only.
-#   scripts/eval-mixed.sh <qwen-model-dir> <sensevoice-model-dir>
+#   scripts/eval-mixed.sh <qwen-0.6B-dir> <qwen-1.7B-dir> [real.wav...]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 terms='PR,merge,commit,push,pull,branch,review,rebase,deploy,staging,release,bug,debug,API,token,prompt,agent,frontend,backend,server,Docker,Python,GitHub,issue,feature,demo,deadline,DeepSeek,Qwen,千问,ASR,Claude'
-out=eval; mkdir -p $out
+small=$1; large=$2; shift 2
+out=eval; rm -rf $out; mkdir -p $out
 i=0
 while IFS= read -r line; do
   i=$((i + 1)); n=$(printf %02d $i)
@@ -29,6 +30,7 @@ frontend 和 backend 的 deadline 都是周五
 T
 cli=$(swift build -c release --show-bin-path)/otcli
 cat $out/ref.txt
-echo "== qwen3, no hints";   $cli qwen3 "$1" $out/*.wav | grep -E '^raw|seg,'
-echo "== qwen3, hints";      $cli qwen3 "$1" --terms "$terms" $out/*.wav | grep -E '^raw|seg,'
-echo "== senseVoice";        $cli senseVoice "$2" $out/*.wav | grep -E '^raw'
+for m in "qwen3 $small" "qwen3Large $large"; do
+  echo "== $m, no hints"; $cli $m $out/*.wav | grep -E '^load|^raw|seg,'
+  echo "== $m, hints";    /usr/bin/time -l $cli $m --terms "$terms" $out/*.wav "$@" 2>&1 | grep -E '^load|^raw|seg,|maximum resident|rror'
+done

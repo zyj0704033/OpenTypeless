@@ -11,6 +11,7 @@ enum Previews {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let state = AppState(folder: temp)
         state.settings.dictionary = PersonalDictionary(text: "DeepSeek\nKubernetes\n迪普西克 -> DeepSeek")
+        state.settings.suggestions = [SuggestedTerm(term: "merge", heard: "帽子"), SuggestedTerm(term: "张小凡")]
         state.record(HistoryEntry(raw: "嗯那个我们周三，不对，周四下午开会", text: "我们周四下午开会。", app: "微信", seconds: 4))
         state.record(HistoryEntry(raw: "这个 PR 我看过了没问题", text: "这个 PR 我看过了，没问题。", app: "Slack", seconds: 3))
 

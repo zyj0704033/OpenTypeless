@@ -141,7 +141,11 @@ struct ModelAction: View {
             }
         case .idle:
             if state.models.isInstalled(id) {
-                Text("已安装").foregroundStyle(.secondary)
+                if state.settings.model == id {
+                    Text("已安装").foregroundStyle(.secondary)
+                } else {
+                    Button("删除") { state.models.remove(id) }.help("删除已下载的模型，释放磁盘空间")
+                }
             } else {
                 Button("下载（\(ModelCatalog.info(id).bytes / 1_000_000) MB）") { state.models.download(id) }
             }
@@ -173,7 +177,7 @@ struct ModelTab: View {
                 }
             }
             Section { LabeledContent("状态", value: state.statusText) }
-            Section { Note("识别完全在本机进行。模型从 GitHub 下载，保存在“资源库/Application Support/OpenTypeless”。") }
+            Section { Note("识别完全在本机进行。模型从 GitHub 或 Hugging Face（连不上时用镜像站 hf-mirror.com）下载并校验，保存在“资源库/Application Support/OpenTypeless”。") }
         }
         .formStyle(.grouped)
     }
@@ -251,9 +255,60 @@ struct PolishTab: View {
 struct DictionaryTab: View {
     @Bindable var state: AppState
     @State private var text = ""
+    @State private var searchResult: String?
+
+    private func add(_ s: SuggestedTerm) {
+        if !text.isEmpty, !text.hasSuffix("\n") { text += "\n" }
+        text += s.term
+        state.settings.suggestions.removeAll { $0 == s }
+    }
+
+    private func search() {
+        searchResult = nil
+        Task {
+            do {
+                let n = try await state.findTerms()
+                searchResult = n == 0 ? "没有找到新词" : "找到 \(n) 个"
+            } catch { searchResult = "失败：\(error.localizedDescription)" }
+        }
+    }
+
+    private var suggestions: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Toggle("自动从历史记录里找常用词", isOn: $state.settings.learnTerms)
+                Spacer()
+                if state.findingTerms { ProgressView().controlSize(.small) }
+                if let searchResult { Note(searchResult) }
+                Button("现在找", action: search).disabled(state.findingTerms || state.history.entries.isEmpty)
+            }
+            if !state.settings.suggestions.isEmpty {
+                ScrollView {
+                    VStack(spacing: 4) {
+                        ForEach(state.settings.suggestions, id: \.self) { s in
+                            HStack {
+                                Text(s.term)
+                                if let heard = s.heard { Note("曾被听成“\(heard)”") }
+                                Spacer()
+                                Button("加入") { add(s) }
+                                Button("忽略") {
+                                    state.settings.ignoredTerms.append(s.term)
+                                    state.settings.suggestions.removeAll { $0 == s }
+                                }
+                            }
+                        }
+                    }
+                }
+                .frame(maxHeight: 130)
+            }
+            Note("每听写 20 次，会把最近的历史文字发给 AI 接口找一次新词。找到的词由你决定是否加入。")
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
+            suggestions
+            Divider()
             Note("每行一个常用词，例如人名、产品名、术语。总是听错的词可以写成“听到的 -> 想要的”，例如：迪普西克 -> DeepSeek")
             TextEditor(text: $text)
                 .font(.body.monospaced())

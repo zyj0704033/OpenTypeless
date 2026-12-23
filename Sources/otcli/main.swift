@@ -1,5 +1,5 @@
 // Developer tool: runs the same pipeline as the app on WAV files.
-//   otcli <senseVoice|qwen3> <model-dir> [--terms a,b] [--polish] file.wav...
+//   otcli <senseVoice|qwen3|qwen3Large> <model-dir> [--terms a,b] [--polish] file.wav...
 // --polish reads OPENTYPELESS_API_KEY (and optionally OPENTYPELESS_BASE_URL).
 import Foundation
 import OpenTypelessCore
@@ -20,7 +20,7 @@ guard args.count >= 3, let model = ModelID(rawValue: args[0]) else {
 
 let clock = ContinuousClock()
 let t0 = clock.now
-let recognizer = try Recognizer(model: model, directory: URL(fileURLWithPath: args[1]), vocabulary: terms)
+let recognizer = try await SpeechEngine.load(model, directory: URL(fileURLWithPath: args[1]), vocabulary: terms)
 print("load \(clock.now - t0)")
 
 for file in args.dropFirst(2) {

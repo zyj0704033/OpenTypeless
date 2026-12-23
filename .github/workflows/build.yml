@@ -22,8 +22,8 @@ jobs:
           path: |
             vendor
             models
-          key: deps-sherpa-2.0.4-sense-20240717
-      - run: scripts/fetch-sherpa.sh
+          key: deps-sherpa-2.0.4-llama-b13656-sense-20240717
+      - run: scripts/fetch-sherpa.sh && scripts/fetch-llama.sh
       - name: Unit tests
         run: swift test
       - name: Recognize real speech
@@ -46,7 +46,12 @@ jobs:
           done
       - name: Mixed-language evaluation
         if: inputs.bench
-        run: scripts/eval-mixed.sh qwen models/sense | tee eval.txt
+        run: |
+          mkdir -p large
+          for f in Qwen3-ASR-1.7B-Q8_0.gguf mmproj-Qwen3-ASR-1.7B-Q8_0.gguf; do
+            curl -sSfL --retry 3 -o large/$f https://huggingface.co/ggml-org/Qwen3-ASR-1.7B-GGUF/resolve/3b2c29585c2180452ccb14d3b6b58127f352400d/$f
+          done
+          scripts/eval-mixed.sh qwen large mix/*.wav qwen/test_wavs/{fast1,raokouling,noise2}.wav | tee eval.txt
       - name: Import signing certificate
         env:
           P12: ${{ secrets.SIGNING_P12 }}
@@ -65,7 +70,10 @@ jobs:
       - name: Build the app
         run: VERSION="${GITHUB_REF_NAME#v}" && [[ $GITHUB_REF == refs/tags/* ]] || VERSION=0.0.0; VERSION=$VERSION scripts/build-app.sh
       - name: Draw the UI
-        run: dist/OpenTypeless.app/Contents/MacOS/OpenTypeless --render-previews previews
+        run: |
+          mv vendor vendor.off  # prove that the app only needs its own libraries
+          dist/OpenTypeless.app/Contents/MacOS/OpenTypeless --render-previews previews
+          mv vendor.off vendor
       - uses: actions/upload-artifact@v4
         with:
           name: OpenTypeless

@@ -18,7 +18,7 @@ final class AppState {
             guard settings != oldValue else { return }
             do { try settings.save(to: settingsURL) } catch { problem = "设置没有保存：\(error.localizedDescription)" }
             if settings.model != oldValue.model
-                || (settings.model == .qwen3 && settings.vocabulary != oldValue.vocabulary) {
+                || (settings.model != .senseVoice && settings.vocabulary != oldValue.vocabulary) {
                 scheduleEngineReload()
             }
         }
@@ -30,10 +30,11 @@ final class AppState {
     var accessibilityGranted = false
     var fnKeyConflict = false
     var problem: String?
+    private(set) var findingTerms = false
     let models: ModelStore
 
     @ObservationIgnored var onPhaseChange: (() -> Void)?
-    @ObservationIgnored private(set) var recognizer: Recognizer?
+    @ObservationIgnored private(set) var recognizer: (any SpeechRecognizer)?
     @ObservationIgnored private var reload: Task<Void, Never>?
     @ObservationIgnored private let settingsURL: URL
 
@@ -115,8 +116,10 @@ final class AppState {
             if Task.isCancelled { return }
             if recognizer?.model != id { recognizer = nil; engine = .loading }
             let folder = models.folder(id), words = settings.vocabulary
-            let result = await Task.detached(priority: .userInitiated) {
-                Result { try Recognizer(model: id, directory: folder, vocabulary: words) }
+            if let recognizer, await recognizer.updateVocabulary(words) { return }
+            let result = await Task.detached(priority: .userInitiated) { () -> Result<any SpeechRecognizer, Error> in
+                do { return .success(try await SpeechEngine.load(id, directory: folder, vocabulary: words)) }
+                catch { return .failure(error) }
             }.value
             if Task.isCancelled { return }
             switch result {
@@ -132,11 +135,27 @@ final class AppState {
         unsavedLastText = entry.text
         guard settings.keepHistory else { return }
         save { try history.add(entry, keepDays: settings.historyDays) }
+        let since = settings.lastTermSearch ?? .distantPast
+        if settings.learnTerms, settings.polishEnabled, history.entries.prefix(20).filter({ $0.date > since }).count >= 20 {
+            Task { _ = try? await findTerms() }
+        }
     }
     func deleteHistory(_ id: UUID) { save { try history.remove(id) } }
     func clearHistory() { unsavedLastText = nil; save { try history.clear() } }
     private func save(_ work: () throws -> Void) {
         do { try work() } catch { problem = "历史记录没有保存：\(error.localizedDescription)" }
+    }
+
+    /// Looks through recent history for names and jargon. Returns how many new suggestions came up.
+    func findTerms() async throws -> Int {
+        guard !findingTerms else { return 0 }
+        findingTerms = true
+        defer { findingTerms = false }
+        settings.lastTermSearch = Date()
+        let known = settings.vocabulary + settings.ignoredTerms + settings.suggestions.map(\.term)
+        let found = try await polisher(timeout: 40).findTerms(in: history.entries, exclude: known)
+        settings.suggestions = Array((settings.suggestions + found).prefix(30))
+        return found.count
     }
 
     func polisher(timeout: TimeInterval = 12) -> Polisher {

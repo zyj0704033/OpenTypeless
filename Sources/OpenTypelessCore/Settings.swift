@@ -5,7 +5,7 @@ public enum TriggerKey: String, Codable, CaseIterable, Sendable {
 }
 
 public enum ModelID: String, Codable, CaseIterable, Sendable {
-    case senseVoice, qwen3
+    case senseVoice, qwen3, qwen3Large
 }
 
 public struct Settings: Codable, Equatable, Sendable {
@@ -34,6 +34,12 @@ public struct Settings: Codable, Equatable, Sendable {
         "GitHub", "issue", "feature", "demo", "deadline", "DeepSeek", "Qwen", "千问", "ASR", "Claude",
     ]
 
+    /// Look for new dictionary words in the history from time to time (uses the LLM).
+    public var learnTerms = true
+    public var suggestions: [SuggestedTerm] = []
+    public var ignoredTerms: [String] = []
+    public var lastTermSearch: Date? = nil
+
     /// The user's own words come first, because the recognizer only takes a limited number.
     public var vocabulary: [String] {
         let own = dictionary.vocabulary
@@ -59,7 +65,9 @@ public struct Settings: Codable, Equatable, Sendable {
         read(.sendAppName, &sendAppName); read(.translateTo, &translateTo)
         read(.playSounds, &playSounds); read(.keepHistory, &keepHistory)
         read(.historyDays, &historyDays); read(.dictionary, &dictionary)
-        read(.techTerms, &techTerms)
+        read(.techTerms, &techTerms); read(.learnTerms, &learnTerms)
+        read(.suggestions, &suggestions); read(.ignoredTerms, &ignoredTerms)
+        lastTermSearch = try? c.decodeIfPresent(Date.self, forKey: .lastTermSearch)
     }
 
     public static func load(from url: URL) -> Settings {

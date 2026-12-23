@@ -141,6 +141,26 @@ import Testing
     }
 }
 
+@Suite struct TermFinderTests {
+    let entries = [("把 PR 帽子一下", "把 PR merge 一下"), ("张小凡说可以", "张小凡说可以。"), ("问问张小凡", "问问张小凡。"), ("用了一次 Foo", "用了一次 Foo。")]
+        .map { HistoryEntry(raw: $0.0, text: $0.1, app: nil, seconds: 1) }
+
+    @Test func keepsOnlySupportedTerms() {
+        let reply = """
+        ```json
+        {"terms":[{"term":"merge","heard":"帽子"},{"term":"张小凡"},{"term":"Foo"},{"term":"凭空编的"},{"term":"pr"},{"term":"张小凡"},{"term":"问问","heard":"没出现过"}]}
+        ```
+        """
+        #expect(TermFinder.parse(reply, entries: entries, exclude: ["PR"])
+            == [SuggestedTerm(term: "merge", heard: "帽子"), SuggestedTerm(term: "张小凡")])
+        #expect(TermFinder.parse("抱歉", entries: entries, exclude: []).isEmpty)
+    }
+    @Test func promptStaysSmall() {
+        let many = (0..<500).map { _ in HistoryEntry(raw: String(repeating: "长", count: 900), text: "x", app: nil, seconds: 1) }
+        #expect(TermFinder.prompt(for: many).count < 13_000)
+    }
+}
+
 @Suite struct StorageTests {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
 
@@ -148,6 +168,7 @@ import Testing
         defer { try? FileManager.default.removeItem(at: dir) }
         let url = dir.appendingPathComponent("settings.json")
         var s = Settings(); s.trigger = .rightOption; s.dictionary.terms = ["A"]
+        s.lastTermSearch = Date(timeIntervalSince1970: 1_000_000); s.suggestions = [SuggestedTerm(term: "B", heard: "C")]
         try s.save(to: url)
         #expect(Settings.load(from: url) == s)
         try Data(#"{"trigger":"unknown","llmModel":"x"}"#.utf8).write(to: url)
