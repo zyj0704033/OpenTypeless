@@ -8,8 +8,8 @@ public enum TextCleaner {
         s = s.replacing(#"<\|[^|]*\|>"#, with: "")
         if removeFillers {
             // Hesitation sounds only. Words such as 那个/就是 can carry meaning; the LLM judges those.
-            s = s.replacing(#"(^|[，。！？、,.!?\s])(?:[嗯呃额唔]+|啊+(?=[，,、]))[，,、。.…\s]*"#, with: "$1")
-            s = s.replacing(#"(?i)(^|[\s,.!?，。！？])(?:u+m+|u+h+|e+r+m*|h+m+)\b[,.…]*\s*"#, with: "$1")
+            s = s.replacing(#"(^|[，。！？、,.!?\s])(?:[嗯呃]+|[额唔啊]+(?=[，,、。.…]|$))[，,、。.…\s]*"#, with: "$1")
+            s = s.replacing(#"(?i)(^|[\s,.!?，。！？])(?:um+|uh+|erm*|hm+)\b[,.…]*\s*"#, with: "$1")
         }
         let cjk = #"\p{Han}\p{Hiragana}\p{Katakana}"#
         s = s.replacing("(?<=[\(cjk)，。！？、；：])[ \\t]+(?=[\(cjk)，。！？、；：])", with: "")

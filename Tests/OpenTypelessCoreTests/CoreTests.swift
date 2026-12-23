@@ -37,6 +37,9 @@ import Testing
         ("<|zh|><|NEUTRAL|>你好", "你好"),
         ("额外的费用", "额外的费用"),
         ("他说：额度不够", "他说：额度不够"),
+        ("额，这个可以", "这个可以"),
+        ("嗯嗯我知道了", "我知道了"),
+        ("阿姨来了，啊，好的", "阿姨来了，好的"),
         ("嗯。", ""),
         ("第一行\n第二行", "第一行\n第二行"),
     ]) func clean(input: String, expected: String) { #expect(TextCleaner.clean(input) == expected) }
