@@ -302,7 +302,8 @@ struct PromptSection: View {
                 TextEditor(text: $state.settings.promptText).font(.callout).frame(height: 260)
                 HStack {
                     Button("保存版本…") {
-                        name = base ?? "我的版本 \(state.settings.savedPrompts.count + 1)"
+                        let used = Set(state.settings.savedPrompts.map(\.name))
+                        name = base ?? (1...).lazy.map { "我的版本 \($0)" }.first { !used.contains($0) }!
                         naming = true
                     }.disabled(choice != .unsaved)
                     if case .saved(let current) = choice {
