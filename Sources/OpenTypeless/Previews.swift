@@ -16,7 +16,7 @@ enum Previews {
 
         var ok = true
         for (i, name) in ["general", "models", "polish", "dictionary", "history"].enumerated() {
-            ok = snapshot(SettingsView(state: state, tab: i), NSSize(width: 640, height: 560),
+            ok = snapshot(SettingsView(state: state, tab: i), NSSize(width: 640, height: name == "polish" ? 1080 : 560),
                           folder.appendingPathComponent("settings-\(name).png")) && ok
         }
         let modes: [(String, HUDModel.Mode)] = [
