@@ -84,6 +84,11 @@ import Testing
         #expect(split(tone(8) + quiet(0.45) + tone(3)).count == 1)
         #expect(split(tone(14) + quiet(0.45) + tone(3)).count == 2)
     }
+    @Test func faintTailIsDropped() {
+        let faint = split(tone(8) + quiet(1) + tone(0.2, 0.02) + quiet(0.2))
+        #expect(faint.count == 2 && faint[1].isEmpty)
+        #expect(!split(tone(8) + quiet(1) + tone(0.3))[1].isEmpty)
+    }
     @Test func forcedCutLosesNothing() {
         let x = tone(70), parts = split(x)
         #expect(parts.count >= 3)

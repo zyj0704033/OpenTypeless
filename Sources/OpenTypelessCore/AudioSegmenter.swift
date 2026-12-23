@@ -14,6 +14,8 @@ public struct AudioSegmenter: Sendable {
     let shortPause: Int
     private var buffer: [Float] = []
     private var levels: [Float] = []
+    /// Loudness of this speaker in the last finished segment; 0 before the first cut.
+    private var speechLevel: Float = 0
 
     /// Cutting mid-sentence costs accuracy, so early on only a clear pause counts.
     /// After `eagerAfter` seconds a short one will do, to keep the final wait bounded.
@@ -35,15 +37,21 @@ public struct AudioSegmenter: Sendable {
         var out: [[Float]] = []
         while let cut = nextCut() {
             out.append(Array(buffer[..<cut]))
+            speechLevel = levels[..<(cut / frame)].sorted()[cut / frame * 9 / 10]
             buffer.removeFirst(cut)
             levels.removeFirst(cut / frame)
         }
         return out
     }
 
-    /// Returns whatever is left and clears the state.
+    /// Returns whatever is left and clears the state. A short, faint remainder after a cut
+    /// (breath, key noise) is dropped, because recognizers turn it into invented words.
     public mutating func finish() -> [Float] {
-        defer { buffer = []; levels = [] }
+        defer { buffer = []; levels = []; speechLevel = 0 }
+        if speechLevel > 0, buffer.count < Self.sampleRate * 3 / 2 {
+            let audible = max(0.003, speechLevel * 0.15)
+            if levels.filter({ $0 > audible }).count < 8 { return [] }
+        }
         return buffer
     }
 
