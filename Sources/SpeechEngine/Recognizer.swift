@@ -13,7 +13,7 @@ public actor Recognizer {
     public nonisolated let model: ModelID
 
     /// `vocabulary` is passed to models that accept hint words (Qwen3-ASR).
-    public init(model: ModelID, directory: URL, vocabulary: [String] = [], threads: Int = 4) throws {
+    public init(model: ModelID, directory: URL, vocabulary: [String] = [], threads: Int = Recognizer.defaultThreads) throws {
         self.model = model
         let missing = ModelCatalog.info(model).requiredFiles.filter {
             !FileManager.default.fileExists(atPath: directory.appendingPathComponent($0).path)
@@ -61,6 +61,15 @@ public actor Recognizer {
         }
         handle = h
     }
+
+    /// Efficiency cores slow the whole decode down, so count only performance cores.
+    public static let defaultThreads: Int = {
+        #if canImport(Darwin)
+        var n: Int32 = 0, size = MemoryLayout<Int32>.size
+        if sysctlbyname("hw.perflevel0.physicalcpu", &n, &size, nil, 0) == 0, n > 0 { return min(8, max(2, Int(n))) }
+        #endif
+        return 4
+    }()
 
     deinit { SherpaOnnxDestroyOfflineRecognizer(handle) }
 

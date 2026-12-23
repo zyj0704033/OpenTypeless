@@ -10,7 +10,7 @@ public enum ModelID: String, Codable, CaseIterable, Sendable {
 
 public struct Settings: Codable, Equatable, Sendable {
     public var trigger: TriggerKey = .fn
-    public var model: ModelID = .senseVoice
+    public var model: ModelID = .qwen3
     public var microphoneUID: String? = nil
     public var removeFillers = true
     public var simplifiedChinese = true

@@ -46,7 +46,7 @@ import Testing
 
     @Test func keepsFillersWhenAsked() { #expect(TextCleaner.clean("嗯，好", removeFillers: false) == "嗯，好") }
     @Test func simplified() {
-        #expect(TextCleaner.simplified("開放時間：早上九點 OK") == "开放时间：早上九点 OK")
+        #expect(TextCleaner.simplified("開放時間：早上九點，OK。") == "开放时间：早上九点，OK。")
         #expect(TextCleaner.simplified("東京へ行く") == "東京へ行く")
     }
     @Test func join() {
@@ -79,6 +79,10 @@ import Testing
         let parts = split(tone(10) + quiet(0.8) + tone(5))
         #expect(parts.count == 2)
         #expect(abs(Double(parts[0].count) / 16000 - 10.3) < 0.4)
+    }
+    @Test func shortPauseOnlyCutsLater() {
+        #expect(split(tone(8) + quiet(0.45) + tone(3)).count == 1)
+        #expect(split(tone(14) + quiet(0.45) + tone(3)).count == 2)
     }
     @Test func forcedCutLosesNothing() {
         let x = tone(70), parts = split(x)

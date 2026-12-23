@@ -20,8 +20,9 @@ public enum TextCleaner {
     }
 
     /// Recognizers sometimes answer in Traditional characters. Japanese is left alone.
+    /// (Explicit kana ranges: on macOS \p{Katakana} also matches "。".)
     public static func simplified(_ s: String) -> String {
-        guard s.range(of: #"[\p{Hiragana}\p{Katakana}]"#, options: .regularExpression) == nil else { return s }
+        guard s.range(of: "[ぁ-ゖァ-ヺ]", options: .regularExpression) == nil else { return s }
         return s.applyingTransform(StringTransform("Hant-Hans"), reverse: false) ?? s
     }
 

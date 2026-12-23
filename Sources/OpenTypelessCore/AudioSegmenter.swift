@@ -9,14 +9,20 @@ public struct AudioSegmenter: Sendable {
     let frame = 320  // 20 ms
     let minSegment: Int
     let maxSegment: Int
-    let pauseFrames: Int
+    let eagerAfter: Int
+    let longPause: Int
+    let shortPause: Int
     private var buffer: [Float] = []
     private var levels: [Float] = []
 
-    public init(minSeconds: Double = 8, maxSeconds: Double = 24, pauseSeconds: Double = 0.4) {
+    /// Cutting mid-sentence costs accuracy, so early on only a clear pause counts.
+    /// After `eagerAfter` seconds a short one will do, to keep the final wait bounded.
+    public init(minSeconds: Double = 6, eagerAfter: Double = 13, maxSeconds: Double = 24) {
         minSegment = Int(minSeconds * Double(Self.sampleRate))
         maxSegment = Int(maxSeconds * Double(Self.sampleRate))
-        pauseFrames = max(1, Int(pauseSeconds * Double(Self.sampleRate)) / 320)
+        self.eagerAfter = Int(eagerAfter * Double(Self.sampleRate)) / 320
+        longPause = 35  // 0.7 s
+        shortPause = 16  // 0.32 s
     }
 
     /// Adds samples and returns every segment that is now complete.
@@ -47,7 +53,7 @@ public struct AudioSegmenter: Sendable {
         var run = 0
         for i in (minSegment / frame)..<max(minSegment / frame, min(levels.count, maxSegment / frame)) {
             run = levels[i] < threshold ? run + 1 : 0
-            if run >= pauseFrames { return (i - run / 2) * frame }
+            if run >= (i < eagerAfter ? longPause : shortPause) { return (i - run / 2) * frame }
         }
         guard buffer.count >= maxSegment else { return nil }
         // No clear pause: cut at the quietest 200 ms in the second half.

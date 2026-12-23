@@ -7,14 +7,24 @@ struct SettingsView: View {
     @State var tab = 0
 
     var body: some View {
-        TabView(selection: $tab) {
-            GeneralTab(state: state).tabItem { Text("通用") }.tag(0)
-            ModelTab(state: state).tabItem { Text("语音识别") }.tag(1)
-            PolishTab(state: state).tabItem { Text("AI 润色") }.tag(2)
-            DictionaryTab(state: state).tabItem { Text("词典") }.tag(3)
-            HistoryTab(state: state).tabItem { Text("历史") }.tag(4)
+        VStack(spacing: 0) {
+            Picker("", selection: $tab) {
+                ForEach(Array(["通用", "语音识别", "AI 润色", "词典", "历史"].enumerated()), id: \.offset) {
+                    Text($0.element).tag($0.offset)
+                }
+            }
+            .pickerStyle(.segmented).labelsHidden().padding(.horizontal, 20).padding(.top, 14)
+            Group {
+                switch tab {
+                case 1: ModelTab(state: state)
+                case 2: PolishTab(state: state)
+                case 3: DictionaryTab(state: state)
+                case 4: HistoryTab(state: state)
+                default: GeneralTab(state: state, openPolish: { tab = 2 })
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .padding(16)
         .frame(width: 640, height: 560)
         .alert("出现问题", isPresented: .init(get: { state.problem != nil }, set: { if !$0 { state.problem = nil } })) {
             Button("好") {}
@@ -52,6 +62,8 @@ private struct SetupRow<Action: View>: View {
 
 struct GeneralTab: View {
     @Bindable var state: AppState
+    let openPolish: () -> Void
+    @State private var hasKey = APIKeyStore.read() != nil
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
 
     var body: some View {
@@ -67,6 +79,12 @@ struct GeneralTab: View {
                 SetupRow(done: state.models.isInstalled(state.settings.model), title: "语音模型",
                          detail: "首次使用需要下载，之后离线识别。") {
                     ModelAction(state: state, id: state.settings.model)
+                }
+                if state.settings.polishEnabled {
+                    SetupRow(done: hasKey, title: "DeepSeek API Key（可选）",
+                             detail: "填写后会自动改错字、处理改口、整理语句。不填则直接输入识别原文。") {
+                        Button("去填写", action: openPolish)
+                    }
                 }
                 if state.fnKeyConflict {
                     SetupRow(done: false, title: "Fn 键被系统占用",

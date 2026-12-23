@@ -144,6 +144,8 @@ final class DictationController {
                 do {
                     let timeout = min(40, 10 + Double(cleaned.count) / 60)
                     text = settings.dictionary.apply(to: try await state.polisher(timeout: timeout).polish(request))
+                } catch PolishError.missingKey {
+                    // Not set up yet; the settings window says so. No need to nag on every dictation.
                 } catch {
                     warning = "未润色，已输入原文：\(error.localizedDescription)"
                 }
