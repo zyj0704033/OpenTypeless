@@ -10,7 +10,7 @@ public struct SpeechEngineError: Error, LocalizedError {
 public actor Recognizer {
     // Only touched inside the actor and in deinit.
     private nonisolated(unsafe) let handle: OpaquePointer
-    public let model: ModelID
+    public nonisolated let model: ModelID
 
     /// `vocabulary` is passed to models that accept hint words (Qwen3-ASR).
     public init(model: ModelID, directory: URL, vocabulary: [String] = [], threads: Int = 4) throws {

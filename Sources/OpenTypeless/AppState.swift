@@ -10,7 +10,7 @@ final class AppState {
     enum Phase { case idle, recording, processing }
     enum Engine: Equatable { case missing, loading, ready, failed(String) }
 
-    static let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+    nonisolated static let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("OpenTypeless")
 
     var settings: Settings {
