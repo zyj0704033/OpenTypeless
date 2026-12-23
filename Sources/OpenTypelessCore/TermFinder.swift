@@ -1,7 +1,7 @@
 import Foundation
 
-/// A word found in the history that may belong in the dictionary. The user decides.
-public struct SuggestedTerm: Codable, Equatable, Hashable, Sendable {
+/// A word found in the history. It is used right away as a hint; the user can remove it for good.
+public struct LearnedTerm: Codable, Equatable, Hashable, Sendable {
     public var term: String
     /// What the recognizer wrote instead, if it got the word wrong.
     public var heard: String?
@@ -29,9 +29,9 @@ public enum TermFinder {
         return lines.joined(separator: "\n\n")
     }
 
-    /// Keeps only suggestions that the history really supports.
-    static func parse(_ reply: String, entries: [HistoryEntry], exclude: [String]) -> [SuggestedTerm] {
-        struct Reply: Decodable { var terms: [SuggestedTerm] }
+    /// Keeps only words that the history really supports.
+    static func parse(_ reply: String, entries: [HistoryEntry], exclude: [String]) -> [LearnedTerm] {
+        struct Reply: Decodable { var terms: [LearnedTerm] }
         guard let open = reply.firstIndex(of: "{"), let close = reply.lastIndex(of: "}"), open < close,
               let found = try? JSONDecoder().decode(Reply.self, from: Data(reply[open...close].utf8)).terms
         else { return [] }
@@ -48,13 +48,13 @@ public enum TermFinder {
             }.count
             guard uses >= 2 || (uses == 1 && heard != nil) else { return nil }
             seen.insert(term.lowercased())
-            return SuggestedTerm(term: term, heard: heard)
+            return LearnedTerm(term: term, heard: heard)
         }
     }
 }
 
 extension Polisher {
-    public func findTerms(in entries: [HistoryEntry], exclude: [String]) async throws -> [SuggestedTerm] {
+    public func findTerms(in entries: [HistoryEntry], exclude: [String]) async throws -> [LearnedTerm] {
         guard !entries.isEmpty else { return [] }
         let request = try chatRequest(system: TermFinder.system, user: TermFinder.prompt(for: entries), maxTokens: 1500)
         let reply = try await Self.content(send(request))

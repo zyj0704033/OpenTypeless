@@ -36,16 +36,28 @@ public struct Settings: Codable, Equatable, Sendable {
 
     /// Look for new dictionary words in the history from time to time (uses the LLM).
     public var learnTerms = true
-    public var suggestions: [SuggestedTerm] = []
-    public var ignoredTerms: [String] = []
+    /// In use as hints, newest first.
+    public var learned: [LearnedTerm] = []
+    /// Learned words the user removed; never learned again.
+    public var blockedTerms: [String] = []
     public var lastTermSearch: Date? = nil
 
     /// The user's own words come first, because the recognizer only takes a limited number.
     public var vocabulary: [String] {
-        let own = dictionary.vocabulary
-        guard techTerms else { return own }
-        let known = Set(own.map { $0.lowercased() })
-        return own + Self.builtInTerms.filter { !known.contains($0.lowercased()) }
+        var seen = Set<String>()
+        return (dictionary.vocabulary + learned.map(\.term) + (techTerms ? Self.builtInTerms : []))
+            .filter { seen.insert($0.lowercased()).inserted }
+    }
+
+    public static let learnedLimit = 50
+
+    public mutating func learn(_ found: [LearnedTerm]) {
+        learned = Array((found + learned).prefix(Self.learnedLimit))
+    }
+
+    public mutating func block(_ term: LearnedTerm) {
+        learned.removeAll { $0 == term }
+        blockedTerms.append(term.term)
     }
 
     public init() {}
@@ -66,7 +78,7 @@ public struct Settings: Codable, Equatable, Sendable {
         read(.playSounds, &playSounds); read(.keepHistory, &keepHistory)
         read(.historyDays, &historyDays); read(.dictionary, &dictionary)
         read(.techTerms, &techTerms); read(.learnTerms, &learnTerms)
-        read(.suggestions, &suggestions); read(.ignoredTerms, &ignoredTerms)
+        read(.learned, &learned); read(.blockedTerms, &blockedTerms)
         lastTermSearch = try? c.decodeIfPresent(Date.self, forKey: .lastTermSearch)
     }
 

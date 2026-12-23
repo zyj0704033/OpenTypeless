@@ -257,57 +257,51 @@ struct DictionaryTab: View {
     @State private var text = ""
     @State private var searchResult: String?
 
-    private func add(_ s: SuggestedTerm) {
-        if !text.isEmpty, !text.hasSuffix("\n") { text += "\n" }
-        text += s.term
-        state.settings.suggestions.removeAll { $0 == s }
-    }
-
     private func search() {
         searchResult = nil
         Task {
             do {
                 let n = try await state.findTerms()
-                searchResult = n == 0 ? "没有找到新词" : "找到 \(n) 个"
+                searchResult = n == 0 ? "没有找到新词" : "新增 \(n) 个"
             } catch { searchResult = "失败：\(error.localizedDescription)" }
         }
     }
 
-    private var suggestions: some View {
+    private var learned: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Toggle("自动从历史记录里找常用词", isOn: $state.settings.learnTerms)
+                Toggle("自动从历史记录里学习常用词", isOn: $state.settings.learnTerms)
                 Spacer()
                 if state.findingTerms { ProgressView().controlSize(.small) }
                 if let searchResult { Note(searchResult) }
-                Button("现在找", action: search).disabled(state.findingTerms || state.history.entries.isEmpty)
+                Button("现在学习", action: search).disabled(state.findingTerms || state.history.entries.isEmpty)
             }
-            if !state.settings.suggestions.isEmpty {
-                ScrollView {
-                    VStack(spacing: 4) {
-                        ForEach(state.settings.suggestions, id: \.self) { s in
-                            HStack {
-                                Text(s.term)
-                                if let heard = s.heard { Note("曾被听成“\(heard)”") }
-                                Spacer()
-                                Button("加入") { add(s) }
-                                Button("忽略") {
-                                    state.settings.ignoredTerms.append(s.term)
-                                    state.settings.suggestions.removeAll { $0 == s }
-                                }
-                            }
-                        }
+            if !state.settings.learned.isEmpty {
+                List(state.settings.learned, id: \.self) { item in
+                    HStack {
+                        Text(item.term)
+                        if let heard = item.heard { Note("曾被听成“\(heard)”") }
+                        Spacer()
+                        Button { state.settings.block(item) } label: { Image(systemName: "trash") }
+                            .buttonStyle(.borderless).help("删除，以后不再自动加入")
                     }
                 }
-                .frame(maxHeight: 130)
+                .frame(height: 150)
             }
-            Note("每听写 20 次，会把最近的历史文字发给 AI 接口找一次新词。找到的词由你决定是否加入。")
+            HStack {
+                Note("学到的词会直接生效，不合适的删掉即可，以后不会再加入。每听写 20 次，会把最近的历史文字发给 AI 接口学习一次。")
+                if !state.settings.blockedTerms.isEmpty {
+                    Spacer()
+                    Button("清空黑名单（\(state.settings.blockedTerms.count)）") { state.settings.blockedTerms = [] }
+                        .help("删除过的词以后可以再被学到")
+                }
+            }
         }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            suggestions
+            learned
             Divider()
             Note("每行一个常用词，例如人名、产品名、术语。总是听错的词可以写成“听到的 -> 想要的”，例如：迪普西克 -> DeepSeek")
             TextEditor(text: $text)

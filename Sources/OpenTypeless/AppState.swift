@@ -146,16 +146,19 @@ final class AppState {
         do { try work() } catch { problem = "历史记录没有保存：\(error.localizedDescription)" }
     }
 
-    /// Looks through recent history for names and jargon. Returns how many new suggestions came up.
+    /// Looks through recent history for names and jargon. They take effect at once. Returns how many are new.
     func findTerms() async throws -> Int {
         guard !findingTerms else { return 0 }
         findingTerms = true
         defer { findingTerms = false }
         settings.lastTermSearch = Date()
-        let known = settings.vocabulary + settings.ignoredTerms + settings.suggestions.map(\.term)
+        let known = settings.vocabulary + settings.blockedTerms
         let found = try await polisher(timeout: 40).findTerms(in: history.entries, exclude: known)
-        settings.suggestions = Array((settings.suggestions + found).prefix(30))
-        return found.count
+        // Something may have been removed by hand while the request was running.
+        let blocked = Set(settings.blockedTerms)
+        let fresh = found.filter { !blocked.contains($0.term) }
+        if !fresh.isEmpty { settings.learn(fresh) }
+        return fresh.count
     }
 
     func polisher(timeout: TimeInterval = 12) -> Polisher {

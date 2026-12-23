@@ -152,7 +152,7 @@ import Testing
         ```
         """
         #expect(TermFinder.parse(reply, entries: entries, exclude: ["PR"])
-            == [SuggestedTerm(term: "merge", heard: "帽子"), SuggestedTerm(term: "张小凡")])
+            == [LearnedTerm(term: "merge", heard: "帽子"), LearnedTerm(term: "张小凡")])
         #expect(TermFinder.parse("抱歉", entries: entries, exclude: []).isEmpty)
     }
     @Test func promptStaysSmall() {
@@ -168,7 +168,7 @@ import Testing
         defer { try? FileManager.default.removeItem(at: dir) }
         let url = dir.appendingPathComponent("settings.json")
         var s = Settings(); s.trigger = .rightOption; s.dictionary.terms = ["A"]
-        s.lastTermSearch = Date(timeIntervalSince1970: 1_000_000); s.suggestions = [SuggestedTerm(term: "B", heard: "C")]
+        s.lastTermSearch = Date(timeIntervalSince1970: 1_000_000); s.learned = [LearnedTerm(term: "B", heard: "C")]
         try s.save(to: url)
         #expect(Settings.load(from: url) == s)
         try Data(#"{"trigger":"unknown","llmModel":"x"}"#.utf8).write(to: url)
@@ -186,6 +186,14 @@ import Testing
         #expect(s.vocabulary.count <= 60)
         s.techTerms = false
         #expect(s.vocabulary == ["Merge", "张三"])
+
+        let wrong = LearnedTerm(term: "李四", heard: "里斯")
+        s.learn([wrong, LearnedTerm(term: "Foo")])
+        #expect(s.vocabulary == ["Merge", "张三", "李四", "Foo"])
+        s.block(wrong)
+        #expect(s.vocabulary == ["Merge", "张三", "Foo"] && s.blockedTerms == ["李四"])
+        s.learn((0..<80).map { LearnedTerm(term: "t\($0)") })
+        #expect(s.learned.count == Settings.learnedLimit && s.learned[0].term == "t0")
     }
     @Test func history() throws {
         defer { try? FileManager.default.removeItem(at: dir) }
